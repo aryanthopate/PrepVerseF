@@ -15,16 +15,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Edit, Trash, ArrowRight } from 'lucide-react';
+import { Edit, Trash, ArrowRight, Calendar as CalendarIcon, X as XIcon, PieChartIcon, Target, FileText } from 'lucide-react';
 import { AddTestDialog, TestResult } from '@/components/add-test-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
-import Link from 'next/link';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { DateRange } from 'react-day-picker';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface TestAnalyticsData {
   subjects: Subject[];
   chapters: Chapter[];
   tests: TestResult[];
 }
+
+const ACCURACY_COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))', 'hsl(var(--muted-foreground) / 0.5)'];
 
 export default function TestsPage() {
   const { user } = useAuth();
@@ -33,6 +41,12 @@ export default function TestsPage() {
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<TestResult | null>(null);
+  
+  // Filters
+  const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
+  const [subjectFilter, setSubjectFilter] = React.useState<string>('all');
+  const [typeFilter, setTypeFilter] = React.useState<string>('all');
+
 
   const fetchData = async () => {
     if (!user) return;
@@ -91,6 +105,43 @@ export default function TestsPage() {
     }
   };
 
+  const subjectMap = useMemo(() => {
+    if(!data?.subjects) return new Map<number, string>();
+    return new Map(data.subjects.map(s => [s.id, s.name]));
+  }, [data?.subjects]);
+
+  const filteredTests = useMemo(() => {
+    let tests = data?.tests.filter(t => t.status === 'completed') || [];
+    
+    if (dateRange?.from) {
+      tests = tests.filter(test => {
+        const testDate = new Date(test.test_date);
+        testDate.setHours(0,0,0,0);
+        const fromDate = new Date(dateRange.from!);
+        fromDate.setHours(0,0,0,0);
+        
+        if (dateRange.to) {
+          const toDate = new Date(dateRange.to);
+          toDate.setHours(0,0,0,0);
+          return testDate >= fromDate && testDate <= toDate;
+        }
+        return testDate.getTime() === fromDate.getTime();
+      });
+    }
+
+    if(subjectFilter !== 'all' && data?.subjects) {
+      const subjectId = Number(subjectFilter);
+      tests = tests.filter(test => test.subjects?.includes(subjectId));
+    }
+    
+    if(typeFilter !== 'all') {
+      tests = tests.filter(test => test.test_type === typeFilter);
+    }
+    
+    return tests;
+  }, [data?.tests, dateRange, subjectFilter, typeFilter, data?.subjects]);
+  
+
   const { scheduledTests, completedTests } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -101,11 +152,30 @@ export default function TestsPage() {
     return { scheduledTests: scheduled, completedTests: completed };
   }, [data?.tests]);
 
+  const analytics = useMemo(() => {
+    if (!completedTests || completedTests.length === 0) return null;
+
+    const totalTests = completedTests.length;
+    const avgScore = completedTests.reduce((acc, t) => acc + (t.total_marks_obtained / t.total_marks) * 100, 0) / totalTests;
+    const totalCorrect = completedTests.reduce((acc, t) => acc + t.correct_questions, 0);
+    const totalIncorrect = completedTests.reduce((acc, t) => acc + t.incorrect_questions, 0);
+    const totalUnattempted = completedTests.reduce((acc, t) => acc + t.unattempted_questions, 0);
+    const overallAccuracy = (totalCorrect / (totalCorrect + totalIncorrect)) * 100;
+    
+    const scoreOverTime = [...completedTests].sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()).map(t => ({
+      date: new Date(t.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      name: t.name,
+      score: ((t.total_marks_obtained / t.total_marks) * 100).toFixed(2),
+    }));
+
+    return { totalTests, avgScore, overallAccuracy, totalCorrect, totalIncorrect, totalUnattempted, scoreOverTime };
+  }, [completedTests]);
+
   if (loading) {
     return (
       <DashboardLayout userRole="student">
-        <div className="space-y-4">
-          <Skeleton className="h-10 w-full" />
+        <div className="p-4 sm:p-6 space-y-6">
+          <Skeleton className="h-24 w-full" />
           <Skeleton className="h-48 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -114,7 +184,7 @@ export default function TestsPage() {
   }
 
   if (!data) {
-    return <DashboardLayout userRole="student"><p>Could not load data.</p></DashboardLayout>
+    return <DashboardLayout userRole="student"><div className="p-6">Could not load data.</div></DashboardLayout>
   }
   
   const handleUpdateScheduledTest = (test: TestResult) => {
@@ -125,7 +195,7 @@ export default function TestsPage() {
 
   return (
     <DashboardLayout userRole="student">
-      <div className="grid gap-6">
+      <div className="grid gap-6 p-4 sm:p-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -153,14 +223,14 @@ export default function TestsPage() {
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
-                  <Card key={test.id} className="hover:bg-muted/50 cursor-pointer" onClick={() => handleUpdateScheduledTest(test)}>
+                  <Card key={test.id} className="hover:bg-muted/50 cursor-pointer transition-colors" onClick={() => handleUpdateScheduledTest(test)}>
                     <CardHeader>
                       <CardTitle className="text-lg">{test.name}</CardTitle>
                       <CardDescription>
                         Scheduled for: {new Date(test.test_date).toLocaleDateString()}
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="flex items-center justify-between text-sm text-primary">
+                    <CardContent className="flex items-center justify-between text-sm text-primary font-medium">
                        <span>Ready to Enter Marks</span>
                        <ArrowRight className="h-4 w-4" />
                     </CardContent>
@@ -170,17 +240,196 @@ export default function TestsPage() {
             </CardContent>
           </Card>
         )}
+        
+        {completedTests.length === 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Get Started with Test Analysis</CardTitle>
+            </CardHeader>
+            <CardContent className="text-center text-muted-foreground py-12">
+               <FileText className="mx-auto h-12 w-12 text-gray-400" />
+               <p className="mt-4">No test results have been logged yet.</p>
+               <p>Click "Add New Test" to get started and track your performance.</p>
+             </CardContent>
+          </Card>
+        )}
+        
+        {completedTests.length > 0 && analytics && (
+          <>
+             <div className="grid gap-4 md:grid-cols-3">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <CardTitle className="text-sm font-medium">Total Tests</CardTitle>
+                        <FileText className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{analytics.totalTests}</div>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <CardTitle className="text-sm font-medium">Average Score</CardTitle>
+                        <Target className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{analytics.avgScore.toFixed(2)}%</div>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle>
+                        <PieChartIcon className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{analytics.overallAccuracy.toFixed(2)}%</div>
+                    </CardContent>
+                </Card>
+            </div>
+            
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+              <Card className="lg:col-span-3">
+                  <CardHeader>
+                      <CardTitle>Score Over Time</CardTitle>
+                      <CardDescription>Your percentage score across all completed tests.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="h-[250px] w-full">
+                      <ResponsiveContainer>
+                          <AreaChart data={analytics.scoreOverTime}>
+                              <defs>
+                                  <linearGradient id="scoreGradient" x1="0" y1="0" x2="0" y2="1">
+                                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                  </linearGradient>
+                              </defs>
+                              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
+                              <Tooltip 
+                                contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                                formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
+                              />
+                              <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#scoreGradient)" />
+                          </AreaChart>
+                      </ResponsiveContainer>
+                  </CardContent>
+              </Card>
+              <Card className="lg:col-span-2">
+                  <CardHeader>
+                      <CardTitle>Question Accuracy</CardTitle>
+                      <CardDescription>Breakdown of all questions attempted.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="h-[250px] w-full flex items-center">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                            <Pie 
+                                dataKey="value"
+                                data={[
+                                  {name: 'Correct', value: analytics.totalCorrect}, 
+                                  {name: 'Incorrect', value: analytics.totalIncorrect},
+                                  {name: 'Unattempted', value: analytics.totalUnattempted}
+                                ]}
+                                cx="50%"
+                                cy="50%"
+                                innerRadius="50%"
+                                outerRadius="70%"
+                                paddingAngle={3}
+                                stroke="hsl(var(--background))"
+                                strokeWidth={2}
+                            >
+                              {[{name: 'Correct', value: analytics.totalCorrect}, {name: 'Incorrect', value: analytics.totalIncorrect}, {name: 'Unattempted', value: analytics.totalUnattempted}].map((entry, index) => (
+                                  <Cell key={`cell-${index}`} fill={ACCURACY_COLORS[index % ACCURACY_COLORS.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
+                        </PieChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+              </Card>
+            </div>
+          </>
+        )}
 
         <Card>
           <CardHeader>
-            <CardTitle>Test History</CardTitle>
-            <CardDescription>A detailed log of all your completed tests.</CardDescription>
+            <div className='flex flex-wrap items-center justify-between gap-4'>
+                <div>
+                    <CardTitle>Test History</CardTitle>
+                    <CardDescription>A detailed log of all your completed tests.</CardDescription>
+                </div>
+                 <div className="flex items-center gap-2">
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button
+                            id="date"
+                            variant={"outline"}
+                            className={cn(
+                                "w-[240px] justify-start text-left font-normal",
+                                !dateRange && "text-muted-foreground"
+                            )}
+                            >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {dateRange?.from ? (
+                                dateRange.to ? (
+                                <>
+                                    {format(dateRange.from, "LLL dd, y")} -{" "}
+                                    {format(dateRange.to, "LLL dd, y")}
+                                </>
+                                ) : (
+                                format(dateRange.from, "LLL dd, y")
+                                )
+                            ) : (
+                                <span>Filter by date</span>
+                            )}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="end">
+                            <Calendar
+                            initialFocus
+                            mode="range"
+                            defaultMonth={dateRange?.from}
+                            selected={dateRange}
+                            onSelect={setDateRange}
+                            numberOfMonths={2}
+                            />
+                        </PopoverContent>
+                    </Popover>
+
+                    <Select value={typeFilter} onValueChange={setTypeFilter}>
+                        <SelectTrigger className="w-[160px]">
+                            <SelectValue placeholder="Filter by type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Types</SelectItem>
+                            <SelectItem value="full_syllabus">Full Syllabus</SelectItem>
+                            <SelectItem value="partial_syllabus">Partial Syllabus</SelectItem>
+                            <SelectItem value="subject_wise">Subject Wise</SelectItem>
+                            <SelectItem value="chapter_wise">Chapter Wise</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+                        <SelectTrigger className="w-[180px]">
+                            <SelectValue placeholder="Filter by subject" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Subjects</SelectItem>
+                            {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+
+                    {(dateRange || subjectFilter !== 'all' || typeFilter !== 'all') && (
+                        <Button variant="ghost" size="sm" onClick={() => { setDateRange(undefined); setSubjectFilter('all'); setTypeFilter('all'); }}>
+                        Reset
+                        <XIcon className="ml-2 h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+            </div>
           </CardHeader>
           <CardContent>
-             {completedTests.length === 0 ? (
+             {filteredTests.length === 0 ? (
                <div className="text-center text-muted-foreground py-12">
-                 <p>No test results have been logged yet.</p>
-                 <p>Click "Add New Test" to get started.</p>
+                 <p>No test results found for the selected filters.</p>
                </div>
              ) : (
                 <div className="overflow-x-auto">
@@ -190,19 +439,27 @@ export default function TestsPage() {
                                 <TableHead>Test Name</TableHead>
                                 <TableHead>Date</TableHead>
                                 <TableHead>Type</TableHead>
+                                <TableHead>Subjects</TableHead>
                                 <TableHead className="text-right">Score</TableHead>
                                 <TableHead className="text-right">Accuracy</TableHead>
-                                <TableHead className="w-24">Actions</TableHead>
+                                <TableHead className="w-24 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {completedTests.map(test => (
+                            {filteredTests.map(test => (
                                 <TableRow key={test.id}>
                                     <TableCell className="font-medium">{test.name}</TableCell>
                                     <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
                                     <TableCell className="capitalize">{test.test_type.replace(/_/g, ' ')}</TableCell>
+                                    <TableCell>
+                                      <div className='flex flex-wrap gap-1 max-w-xs'>
+                                        {test.subjects?.map(sId => (
+                                          <Badge key={sId} variant="secondary">{subjectMap.get(sId) || '...'}</Badge>
+                                        ))}
+                                      </div>
+                                    </TableCell>
                                     <TableCell className="text-right font-semibold">{test.total_marks_obtained}/{test.total_marks}</TableCell>
-                                    <TableCell className="text-right">{((test.correct_questions / (test.correct_questions + test.incorrect_questions)) * 100).toFixed(2)}%</TableCell>
+                                    <TableCell className="text-right">{test.correct_questions + test.incorrect_questions > 0 ? ((test.correct_questions / (test.correct_questions + test.incorrect_questions)) * 100).toFixed(1) + '%' : 'N/A'}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-end gap-1">
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(test)}><Edit className="h-4 w-4" /></Button>

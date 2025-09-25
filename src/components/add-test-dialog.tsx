@@ -30,7 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Badge } from './ui/badge';
 import { Switch } from './ui/switch';
 
@@ -100,6 +100,7 @@ export function AddTestDialog({
   const [correctQuestions, setCorrectQuestions] = useState('');
   const [incorrectQuestions, setIncorrectQuestions] = useState('');
   const [unattemptedQuestions, setUnattemptedQuestions] = useState('');
+  const [totalQuestions, setTotalQuestions] = useState('');
   const [totalScore, setTotalScore] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
@@ -119,6 +120,7 @@ export function AddTestDialog({
     setCorrectQuestions('');
     setIncorrectQuestions('');
     setUnattemptedQuestions('');
+    setTotalQuestions('');
     setTotalScore('');
     setIsScheduled(false);
     setIsUpdatingScheduled(false);
@@ -141,6 +143,8 @@ export function AddTestDialog({
             setIncorrectQuestions(String(existingTest.incorrect_questions));
             setUnattemptedQuestions(String(existingTest.unattempted_questions));
             setTotalScore(String(existingTest.total_marks_obtained));
+            const totalQ = (existingTest.correct_questions || 0) + (existingTest.incorrect_questions || 0) + (existingTest.unattempted_questions || 0);
+            setTotalQuestions(String(totalQ));
         } else {
            setIsScheduled(false); // Make sure user can enter marks
         }
@@ -170,7 +174,6 @@ export function AddTestDialog({
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
         const numUnattempted = parseInt(unattemptedQuestions, 10);
-        const numTotal = numCorrect + numIncorrect + numUnattempted;
 
         if (!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(numUnattempted)) {
             const marksCorrect = parseFloat(marksForCorrect);
@@ -184,6 +187,25 @@ export function AddTestDialog({
             }
         }
     }, [correctQuestions, incorrectQuestions, unattemptedQuestions, marksForCorrect, negativeMarks]);
+
+    useEffect(() => {
+        const numTotal = parseInt(totalQuestions, 10);
+        const numCorrect = parseInt(correctQuestions, 10);
+        const numIncorrect = parseInt(incorrectQuestions, 10);
+
+        if(!isNaN(numTotal) && !isNaN(numCorrect) && numTotal >= numCorrect) {
+            setIncorrectQuestions(String(numTotal - numCorrect - (parseInt(unattemptedQuestions, 10) || 0)));
+        }
+    }, [totalQuestions, correctQuestions, unattemptedQuestions]);
+
+    useEffect(() => {
+        const numCorrect = parseInt(correctQuestions, 10);
+        const numIncorrect = parseInt(incorrectQuestions, 10);
+        const numUnattempted = parseInt(unattemptedQuestions, 10);
+        if(!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(numUnattempted)) {
+            setTotalQuestions(String(numCorrect + numIncorrect + numUnattempted));
+        }
+    }, [correctQuestions, incorrectQuestions, unattemptedQuestions]);
 
   const handleNext = () => {
     if (step === 1 && !testType) {
@@ -216,7 +238,7 @@ export function AddTestDialog({
     }
     setIsLoading(true);
 
-    let testData: Omit<TestResult, 'id' | 'user_id'>;
+    let testData: Omit<TestResult, 'id' | 'user_id' | 'created_at'>;
 
     if (isScheduled && !isUpdatingScheduled) {
         testData = {
@@ -377,8 +399,15 @@ export function AddTestDialog({
 
                 {!isScheduled && (
                     <Card>
-                        <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <CardHeader>
+                            <CardTitle className='text-lg'>Performance</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <div className="space-y-2">
+                                <Label htmlFor="total-q">Total Questions</Label>
+                                <Input id="total-q" value={totalQuestions} onChange={(e) => handleNumberChange(setTotalQuestions, e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
                                 <Label htmlFor="correct-q">Correct Questions</Label>
                                 <Input id="correct-q" value={correctQuestions} onChange={(e) => handleNumberChange(setCorrectQuestions, e.target.value)} />
                             </div>
@@ -473,7 +502,7 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between h-auto"
+          className="w-full justify-between h-auto min-h-10"
         >
           <div className="flex flex-wrap gap-1">
             {selectedLabels.length > 0 
@@ -486,25 +515,27 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
         <Command>
           <CommandInput placeholder="Search..." />
-          <CommandEmpty>No items found.</CommandEmpty>
-          <CommandGroup className="max-h-60 overflow-auto">
-            {options.map((option) => (
-              <CommandItem
-                key={option.value}
-                onSelect={() => {
-                  handleSelect(option.value);
-                }}
-              >
-                <Check
-                  className={cn(
-                    "mr-2 h-4 w-4",
-                    selected.includes(option.value) ? "opacity-100" : "opacity-0"
-                  )}
-                />
-                {option.label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          <CommandList>
+            <CommandEmpty>No items found.</CommandEmpty>
+            <CommandGroup>
+              {options.map((option) => (
+                <CommandItem
+                  key={option.value}
+                  onSelect={() => {
+                    handleSelect(option.value);
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      selected.includes(option.value) ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  {option.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
         </Command>
       </PopoverContent>
     </Popover>
