@@ -34,14 +34,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    const fetchUser = async (session: Session | null) => {
+    const fetchSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      
       if (session) {
         const { data: profile } = await supabase
           .from('profiles')
           .select('id, name, role, email, avatar_url')
           .eq('id', session.user.id)
           .single();
-
+        
         if (profile) {
           const fullUser: User = {
             ...session.user,
@@ -52,34 +54,51 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             email: session.user.email,
           };
           setUser(fullUser);
-          return fullUser;
-        }
-      }
-      setUser(null);
-      return null;
-    };
-    
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setLoading(true);
-        const currentUser = await fetchUser(session);
-        if (currentUser) {
-          if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
-            router.push(currentUser.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
-          }
         } else {
-           if (pathname.startsWith('/student') || pathname.startsWith('/parent')) {
-            router.push('/login');
-          }
+          setUser(null);
         }
-        setLoading(false);
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    };
+
+    fetchSession();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === 'SIGNED_IN' && session) {
+           const fetchProfile = async () => {
+             const { data: profile } = await supabase
+              .from('profiles')
+              .select('id, name, role, email, avatar_url')
+              .eq('id', session.user.id)
+              .single();
+            if (profile) {
+              const fullUser: User = {
+                ...session.user,
+                id: profile.id,
+                name: profile.name,
+                role: profile.role,
+                photoURL: profile.avatar_url,
+                email: session.user.email,
+              };
+              setUser(fullUser);
+              router.push(profile.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
+            }
+           };
+           fetchProfile();
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+          router.push('/login');
+        }
       }
     );
 
     return () => {
       authListener?.subscription.unsubscribe();
     };
-  }, [router, pathname]);
+  }, [router]);
 
 
   const login = async (email: string, password: string) => {
@@ -114,8 +133,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
+    setLoading(true);
     await supabase.auth.signOut();
+    setUser(null);
     router.push('/login');
+    setLoading(false);
   };
 
   const linkStudent = async (secretKey: string) => {
@@ -142,7 +164,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     if (linkError) {
        if (linkError.code === '23505') { // unique constraint violation
-        throw new Error("This student is already linked to your account.");
+        throw new Error("This student is a'ready linked to your account.");
       }
       console.error('Error linking student:', linkError);
       throw new Error("Could not link student account.");
@@ -166,6 +188,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return data.secret_key;
   };
 
+
+  useEffect(() => {
+    if (!loading && !user && (pathname.startsWith('/student') || pathname.startsWith('/parent'))) {
+      router.push('/login');
+    }
+  }, [user, loading, pathname, router]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey }}>
