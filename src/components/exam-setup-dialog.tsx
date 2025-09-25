@@ -5,16 +5,18 @@ import { supabase } from '@/lib/supabase-client';
 import { useAuth } from '@/context/auth-context';
 import {
   Dialog,
-  DialogContent,
+  DialogContent as OriginalDialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter
+  DialogFooter,
+  DialogClose
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { ProgressData } from '@/hooks/use-progress-data';
+import { X } from 'lucide-react';
 
 const popularExams = ["JEE", "NEET", "UPSC", "GATE", "CAT"];
 const defaultModules = ["Notes", "Short Notes", "Questions", "Revision"];
@@ -30,6 +32,24 @@ const examSubjectMap: Record<string, string[]> = {
 interface ExamSetupDialogProps {
     onSetupComplete: (data: ProgressData) => void;
 }
+
+// Custom DialogContent that allows hiding the close button
+const DialogContent = React.forwardRef<
+  React.ElementRef<typeof OriginalDialogContent>,
+  React.ComponentPropsWithoutRef<typeof OriginalDialogContent> & { hideCloseButton?: boolean }
+>(({ children, hideCloseButton, ...props }, ref) => (
+  <OriginalDialogContent {...props} ref={ref}>
+    {children}
+    {!hideCloseButton && (
+      <DialogClose className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+        <X className="h-4 w-4" />
+        <span className="sr-only">Close</span>
+      </DialogClose>
+    )}
+  </OriginalDialogContent>
+));
+DialogContent.displayName = "DialogContent";
+
 
 export function ExamSetupDialog({ onSetupComplete }: ExamSetupDialogProps) {
     const { user } = useAuth();
@@ -115,26 +135,3 @@ export function ExamSetupDialog({ onSetupComplete }: ExamSetupDialogProps) {
         </Dialog>
     )
 }
-
-declare module '@/components/ui/dialog' {
-  interface DialogContentProps {
-    hideCloseButton?: boolean;
-  }
-}
-
-// Ugly hack to allow hiding the close button
-const OriginalDialogContent = DialogContent;
-const NewDialogContent = React.forwardRef<
-  React.ElementRef<typeof OriginalDialogContent>,
-  React.ComponentPropsWithoutRef<typeof OriginalDialogContent> & { hideCloseButton?: boolean }
->(({ children, hideCloseButton, ...props }, ref) => (
-  <OriginalDialogContent {...props} ref={ref}>
-    {children}
-    {hideCloseButton && <div />}
-  </OriginalDialogContent>
-));
-NewDialogContent.displayName = "DialogContent";
-
-// @ts-ignore
-DialogContent = NewDialogContent;
-
