@@ -3,32 +3,11 @@
  * @fileOverview An AI flow to generate a list of chapters for a given exam and subjects.
  *
  * - generateChapters - A function that handles the chapter generation process.
- * - GenerateChaptersInput - The input type for the generateChapters function.
- * - GenerateChaptersOutput - The return type for the generateChapters function.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
+import { GenerateChaptersInputSchema, GenerateChaptersOutputSchema, type GenerateChaptersInput, type GenerateChaptersOutput } from './types';
 
-const ChapterSchema = z.object({
-  chapterName: z.string().describe('The name of the chapter.'),
-});
-
-const SubjectChaptersSchema = z.object({
-  subject: z.string().describe('The name of the subject.'),
-  chapters: z.array(ChapterSchema).describe('A list of chapters for the subject.'),
-});
-
-const GenerateChaptersInputSchema = z.object({
-  examName: z.string().describe('The name of the exam.'),
-  subjects: z.array(z.string()).describe('A list of subjects for the exam.'),
-});
-export type GenerateChaptersInput = z.infer<typeof GenerateChaptersInputSchema>;
-
-const GenerateChaptersOutputSchema = z.object({
-  subjects: z.array(SubjectChaptersSchema).describe('A list of subjects with their corresponding chapters.'),
-});
-export type GenerateChaptersOutput = z.infer<typeof GenerateChaptersOutputSchema>;
 
 const generateChaptersFlow = ai.defineFlow(
   {

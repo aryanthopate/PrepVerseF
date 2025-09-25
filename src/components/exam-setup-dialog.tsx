@@ -141,7 +141,9 @@ export function ExamSetupDialog({ onSetupComplete }: ExamSetupDialogProps) {
             const { data: progressData, error: rpcError } = await supabase.rpc('get_user_progress', { p_user_id: user.id });
             if (rpcError) throw rpcError;
 
-            onSetupComplete(progressData);
+            if (progressData) {
+                onSetupComplete(progressData);
+            }
 
             toast({ title: "Setup Complete!", description: `Your tracker for ${examName} is ready.` });
         } catch (err: any) {
