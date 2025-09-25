@@ -23,7 +23,7 @@ import { ArrowUp, ArrowDown, Trash, Edit, Calendar as CalendarIcon, X as XIcon, 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DateRange } from 'react-day-picker';
-import { format } from 'date-fns';
+import { format, startOfDay, endOfDay, isEqual, startOfToday } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -54,6 +54,8 @@ export default function QuestionsPage() {
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
   const [subjectFilter, setSubjectFilter] = React.useState<string>('all');
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+
 
   // Accuracy Filter State
   const [accuracyFilter, setAccuracyFilter] = useState<'overall' | 'subject' | 'chapter'>('overall');
@@ -212,16 +214,25 @@ export default function QuestionsPage() {
 
   }, [data?.logs, accuracyFilter, accuracySubjectId, accuracyChapterId, chapterMap, subjectMap]);
 
+  const dailyStats = useMemo(() => {
+    const logsForDay = data?.logs.filter(log => 
+        isEqual(startOfDay(new Date(log.created_at)), startOfDay(selectedDate))
+    ) || [];
+
+    const total = logsForDay.reduce((sum, log) => sum + log.total_questions, 0);
+    const correct = logsForDay.reduce((sum, log) => sum + log.correct_questions, 0);
+    const incorrect = logsForDay.reduce((sum, log) => sum + log.incorrect_questions, 0);
+    const accuracy = total > 0 ? (correct / total) * 100 : 0;
+    
+    return { total, correct, incorrect, accuracy };
+  }, [data?.logs, selectedDate]);
+
   const analytics = useMemo(() => {
     if (!data) return null;
     const { logs, subjects, chapters } = data;
 
     const totalQuestions = logs.reduce((sum, log) => sum + log.total_questions, 0);
     
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const questionsToday = logs.filter(log => new Date(log.created_at) >= today).reduce((sum, log) => sum + log.total_questions, 0);
-
     const solvedByDay = logs.reduce((acc, log) => {
         const date = new Date(log.created_at).toISOString().split('T')[0];
         if (!acc[date]) {
@@ -264,7 +275,7 @@ export default function QuestionsPage() {
     const topChapters = allChaptersWithCounts.sort((a,b) => b.count - a.count).slice(0, 5);
     
 
-    return { totalQuestions, questionsToday, chartData, bySubject, topChapters };
+    return { totalQuestions, chartData, bySubject, topChapters };
   }, [data]);
 
 
@@ -325,16 +336,45 @@ export default function QuestionsPage() {
           <>
             <div className="grid gap-4 md:grid-cols-3">
                 <Card>
-                    <CardHeader><CardTitle>Total Questions Solved</CardTitle></CardHeader>
+                    <CardHeader><CardTitle>Total Questions Solved</CardTitle><CardDescription>Your entire question-solving history.</CardDescription></CardHeader>
                     <CardContent><p className="text-3xl font-bold">{analytics?.totalQuestions.toLocaleString()}</p></CardContent>
                 </Card>
                  <Card>
-                    <CardHeader><CardTitle>Overall Accuracy</CardTitle></CardHeader>
+                    <CardHeader><CardTitle>Overall Accuracy</CardTitle><CardDescription>Your accuracy across all subjects.</CardDescription></CardHeader>
                     <CardContent><p className="text-3xl font-bold">{accuracyAnalytics.accuracyPercentage.toFixed(1)}%</p></CardContent>
                 </Card>
                  <Card>
-                    <CardHeader><CardTitle>Questions Solved Today</CardTitle></CardHeader>
-                    <CardContent><p className="text-3xl font-bold">{analytics?.questionsToday.toLocaleString()}</p></CardContent>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                      <div>
+                        <CardTitle>Daily Stats</CardTitle>
+                        <CardDescription>
+                            {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
+                        </CardDescription>
+                      </div>
+                       <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="icon" className="h-8 w-8">
+                            <CalendarIcon className="h-4 w-4" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                          <Calendar
+                            mode="single"
+                            selected={selectedDate}
+                            onSelect={(date) => date && setSelectedDate(date)}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-3xl font-bold mb-2">{dailyStats.total.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Questions</span></p>
+                      <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1">
+                        <span>{dailyStats.accuracy.toFixed(1)}% Acc</span>
+                        <span className="text-green-500">{dailyStats.correct} Correct</span>
+                        <span className="text-red-500">{dailyStats.incorrect} Incorrect</span>
+                      </div>
+                    </CardContent>
                 </Card>
             </div>
 
