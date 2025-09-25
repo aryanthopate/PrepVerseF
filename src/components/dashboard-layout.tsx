@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -14,6 +15,7 @@ import {
   BarChart,
   ClipboardList,
   Share2,
+  Settings,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -68,7 +70,10 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
     },
     {
       group: "ACCOUNT",
-      items: [{ href: "/parent/profile", icon: User, label: "Profile" }],
+      items: [
+        { href: "/parent/profile", icon: User, label: "Profile" },
+        { href: "/parent/settings", icon: Settings, label: "Settings" },
+      ],
     },
   ];
 
@@ -88,7 +93,10 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
     },
     {
       group: "ACCOUNT",
-      items: [{ href: "/student/profile", icon: User, label: "Profile" }],
+      items: [
+        { href: "/student/profile", icon: User, label: "Profile" },
+        { href: "/student/settings", icon: Settings, label: "Settings" },
+      ],
     },
   ];
 
@@ -96,7 +104,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
 
   const getPageTitle = () => {
     const allItems = navItems.flatMap(group => group.items);
-    const activeItem = allItems.find(item => item.href === pathname);
+    const activeItem = allItems.find(item => pathname.startsWith(item.href));
     return activeItem ? activeItem.label : "Dashboard";
   };
 
@@ -184,7 +192,9 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
                 <DropdownMenuItem asChild>
                   <Link href={userRole === "student" ? "/student/profile" : "/parent/profile"}>Profile</Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled>Settings</DropdownMenuItem>
+                 <DropdownMenuItem asChild>
+                  <Link href={userRole === "student" ? "/student/settings" : "/parent/settings"}>Settings</Link>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
