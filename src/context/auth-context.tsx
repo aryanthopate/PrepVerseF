@@ -69,6 +69,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 
   useEffect(() => {
+    const checkInitialSession = async () => {
+       const { data: { session } } = await supabase.auth.getSession();
+       await fetchUserProfile(session?.user || null);
+       setLoading(false);
+    }
+    checkInitialSession();
+
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         setLoading(true);
@@ -76,13 +83,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setLoading(false);
       }
     );
-
-    const checkInitialSession = async () => {
-       const { data: { session } } = await supabase.auth.getSession();
-       await fetchUserProfile(session?.user || null);
-       setLoading(false);
-    }
-    checkInitialSession();
 
     return () => {
       authListener?.subscription.unsubscribe();
@@ -122,13 +122,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
-    setLoading(true);
-    const { error } = await supabase.auth.signOut();
-    setUser(null);
-    setLoading(false);
-    if (error) {
-      console.error("Logout failed:", error);
-    }
+    await supabase.auth.signOut();
     router.push('/login');
   };
 
@@ -163,13 +157,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 
   useEffect(() => {
+    if (loading) return;
+
     const isAuthRoute = pathname === '/login' || pathname === '/signup';
     const isProtectedRoute = pathname.startsWith('/student') || pathname.startsWith('/parent');
 
-    if (!loading && !user && isProtectedRoute) {
+    if (!user && isProtectedRoute) {
       router.push('/login');
     }
-     if (!loading && user && isAuthRoute) {
+     if (user && isAuthRoute) {
       router.push(user.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
     }
   }, [user, loading, pathname, router]);
