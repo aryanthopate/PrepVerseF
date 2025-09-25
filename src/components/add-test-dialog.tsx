@@ -113,7 +113,7 @@ export function AddTestDialog({
   
   const existingCategories = useMemo(() => {
       if (!allTests) return [];
-      const categories = allTests.map(t => t.category).filter(Boolean);
+      const categories = allTests.map(t => t.category).filter((c): c is string => !!c);
       return [...new Set(categories)];
   }, [allTests]);
 
@@ -138,32 +138,35 @@ export function AddTestDialog({
   }
 
   useEffect(() => {
-    if (existingTest) {
-        setIsUpdatingScheduled(existingTest.status === 'scheduled');
-        setTestType(existingTest.test_type);
-        setTestName(existingTest.name);
-        setCategory(existingTest.category || '');
-        setTestDate(new Date(existingTest.test_date));
-        setSelectedSubjects(existingTest.subjects || []);
-        setSelectedChapters(existingTest.chapters || []);
-        setTotalMarks(String(existingTest.total_marks));
-        setMarksForCorrect(String(existingTest.marks_for_correct));
-        setNegativeMarks(String(existingTest.negative_marks));
-        
-        if (existingTest.status === 'completed') {
-            setCorrectQuestions(String(existingTest.correct_questions || ''));
-            setIncorrectQuestions(String(existingTest.incorrect_questions || ''));
-            setUnattemptedQuestions(String(existingTest.unattempted_questions || ''));
-            setTotalScore(String(existingTest.total_marks_obtained));
-            const totalQ = (existingTest.correct_questions || 0) + (existingTest.incorrect_questions || 0) + (existingTest.unattempted_questions || 0);
-            setTotalQuestions(String(totalQ));
-        } else {
-           setIsScheduled(false); // Make sure user can enter marks
-        }
+    if (isOpen) {
+      if (existingTest) {
+          setIsUpdatingScheduled(existingTest.status === 'scheduled');
+          setTestType(existingTest.test_type);
+          setTestName(existingTest.name);
+          setCategory(existingTest.category || '');
+          setTestDate(new Date(existingTest.test_date));
+          setSelectedSubjects(existingTest.subjects || []);
+          setSelectedChapters(existingTest.chapters || []);
+          setTotalMarks(String(existingTest.total_marks));
+          setMarksForCorrect(String(existingTest.marks_for_correct));
+          setNegativeMarks(String(existingTest.negative_marks));
+          
+          if (existingTest.status === 'completed') {
+              setCorrectQuestions(String(existingTest.correct_questions || ''));
+              setIncorrectQuestions(String(existingTest.incorrect_questions || ''));
+              setUnattemptedQuestions(String(existingTest.unattempted_questions || ''));
+              setTotalScore(String(existingTest.total_marks_obtained));
+              const totalQ = (existingTest.correct_questions || 0) + (existingTest.incorrect_questions || 0) + (existingTest.unattempted_questions || 0);
+              setTotalQuestions(String(totalQ));
+              setIsScheduled(false); 
+          } else {
+            setIsScheduled(false); // Make sure user can enter marks when updating a scheduled test
+          }
 
-        setStep(2); // Go directly to details
-    } else {
-        resetState();
+          setStep(2); // Go directly to details
+      } else {
+          resetState();
+      }
     }
   }, [existingTest, isOpen]);
 
@@ -182,15 +185,13 @@ export function AddTestDialog({
     setter(value.replace(regex, ''));
   };
 
-    useEffect(() => {
+  useEffect(() => {
         const numTotal = parseInt(totalQuestions, 10);
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
 
-        if (!isNaN(numTotal) && !isNaN(numCorrect) && !isNaN(numIncorrect)) {
-            if (numTotal !== numCorrect + numIncorrect + parseInt(unattemptedQuestions || '0', 10)) {
-                 setUnattemptedQuestions(String(Math.max(0, numTotal - numCorrect - numIncorrect)))
-            }
+        if (!isNaN(numTotal) && !isNaN(numCorrect) && !isNaN(numIncorrect) && (numTotal - numCorrect - numIncorrect) !== parseInt(unattemptedQuestions || '0', 10)) {
+            setUnattemptedQuestions(String(Math.max(0, numTotal - numCorrect - numIncorrect)));
         }
     }, [totalQuestions, correctQuestions, incorrectQuestions, unattemptedQuestions]);
 
@@ -207,19 +208,17 @@ export function AddTestDialog({
     useEffect(() => {
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
+        const marksCorrect = parseFloat(marksForCorrect);
+        const marksIncorrect = parseFloat(negativeMarks);
 
-        if (!isNaN(numCorrect) && !isNaN(numIncorrect)) {
-            const marksCorrect = parseFloat(marksForCorrect);
-            const marksIncorrect = parseFloat(negativeMarks);
-
-            if (!isNaN(marksCorrect) && !isNaN(marksIncorrect)) {
-                const score = (numCorrect * marksCorrect) - (numIncorrect * marksIncorrect);
-                setTotalScore(score.toFixed(2));
-            } else {
-                setTotalScore('');
-            }
+        if (!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(marksCorrect) && !isNaN(marksIncorrect)) {
+            const score = (numCorrect * marksCorrect) - (numIncorrect * marksIncorrect);
+            setTotalScore(score.toFixed(2));
+        } else {
+            setTotalScore('');
         }
     }, [correctQuestions, incorrectQuestions, marksForCorrect, negativeMarks]);
+
 
   const handleNext = () => {
     if (step === 1 && !testType) {
@@ -250,6 +249,16 @@ export function AddTestDialog({
         toast({ variant: 'destructive', title: "Missing Information", description: "Please fill out all required fields."});
         return;
     }
+
+    const finalTotalMarks = parseFloat(totalMarks);
+    const finalMarksCorrect = parseFloat(marksForCorrect);
+    const finalNegativeMarks = parseFloat(negativeMarks);
+
+    if (isNaN(finalTotalMarks) || isNaN(finalMarksCorrect) || isNaN(finalNegativeMarks)) {
+      toast({ variant: 'destructive', title: 'Invalid marks', description: 'Please enter valid numbers for marking scheme.' });
+      return;
+    }
+
     setIsLoading(true);
 
     let testData: Omit<TestResult, 'id' | 'user_id' | 'created_at'>;
@@ -262,9 +271,9 @@ export function AddTestDialog({
             test_type: testType,
             subjects: selectedSubjects,
             chapters: selectedChapters,
-            total_marks: parseFloat(totalMarks) || 0,
-            marks_for_correct: parseFloat(marksForCorrect) || 0,
-            negative_marks: parseFloat(negativeMarks) || 0,
+            total_marks: finalTotalMarks,
+            marks_for_correct: finalMarksCorrect,
+            negative_marks: finalNegativeMarks,
             correct_questions: 0,
             incorrect_questions: 0,
             unattempted_questions: 0,
@@ -275,9 +284,10 @@ export function AddTestDialog({
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
         const numUnattempted = parseInt(unattemptedQuestions, 10);
+        const finalTotalScore = parseFloat(totalScore);
 
-        if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
-            toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for questions.' });
+        if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted) || isNaN(finalTotalScore)) {
+            toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
             setIsLoading(false);
             return;
         }
@@ -289,13 +299,13 @@ export function AddTestDialog({
             test_type: testType,
             subjects: selectedSubjects,
             chapters: selectedChapters,
-            total_marks: parseFloat(totalMarks),
-            marks_for_correct: parseFloat(marksForCorrect),
-            negative_marks: parseFloat(negativeMarks),
+            total_marks: finalTotalMarks,
+            marks_for_correct: finalMarksCorrect,
+            negative_marks: finalNegativeMarks,
             correct_questions: numCorrect,
             incorrect_questions: numIncorrect,
             unattempted_questions: numUnattempted,
-            total_marks_obtained: parseFloat(totalScore),
+            total_marks_obtained: finalTotalScore,
             status: 'completed'
         };
     }
@@ -356,7 +366,7 @@ export function AddTestDialog({
                     </div>
                      <div className="space-y-2 col-span-2 sm:col-span-1">
                         <Label htmlFor="test-category">Category (Optional)</Label>
-                        <CategoryCombobox existingCategories={existingCategories as string[]} value={category} setValue={setCategory} />
+                        <CategoryCombobox existingCategories={existingCategories} value={category} setValue={setCategory} />
                     </div>
                 </div>
                 <div className="space-y-2">
@@ -534,7 +544,7 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
         <Command>
           <CommandInput placeholder="Search..." />
           <CommandList>
@@ -545,6 +555,7 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
                   key={option.value}
                   onSelect={() => {
                     handleSelect(option.value);
+                    setOpen(true);
                   }}
                   value={option.label}
                 >
