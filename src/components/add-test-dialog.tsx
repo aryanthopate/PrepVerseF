@@ -94,7 +94,7 @@ export function AddTestDialog({
   const [step, setStep] = useState(1);
   const [testType, setTestType] = useState<TestType | null>(null);
   const [testName, setTestName] = useState('');
-  const [categoryId, setCategoryId] = useState<string>('');
+  const [categoryId, setCategoryId] = useState<string | undefined>('');
   const [testDate, setTestDate] = useState<Date | undefined>(new Date());
   
   const [selectedSubjects, setSelectedSubjects] = useState<number[]>([]);
@@ -375,7 +375,6 @@ export function AddTestDialog({
                         <Select value={categoryId} onValueChange={setCategoryId}>
                           <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">None</SelectItem>
                             {categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                           </SelectContent>
                         </Select>
