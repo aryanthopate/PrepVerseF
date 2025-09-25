@@ -26,6 +26,8 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 interface TestAnalyticsData {
   subjects: Subject[];
@@ -34,6 +36,13 @@ interface TestAnalyticsData {
 }
 
 const ACCURACY_COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))', 'hsl(var(--muted-foreground) / 0.5)'];
+
+const testTypeLabels: Record<string, string> = {
+  full_syllabus: 'Full Syllabus',
+  partial_syllabus: 'Partial Syllabus',
+  subject_wise: 'Subject Wise',
+  chapter_wise: 'Chapter Wise',
+};
 
 export default function TestsPage() {
   const { user } = useAuth();
@@ -167,7 +176,16 @@ export default function TestsPage() {
       score: ((t.total_marks_obtained / t.total_marks) * 100).toFixed(2),
     }));
 
-    return { totalTests, avgScore, scoreOverTime };
+    const testsByType = completedTests.reduce((acc, test) => {
+      const type = test.test_type;
+      if (!acc[type]) {
+        acc[type] = [];
+      }
+      acc[type].push(test);
+      return acc;
+    }, {} as Record<string, TestResult[]>);
+
+    return { totalTests, avgScore, scoreOverTime, testsByType };
   }, [completedTests]);
 
   const accuracyAnalytics = useMemo(() => {
@@ -201,7 +219,7 @@ export default function TestsPage() {
   }
 
   if (!data) {
-    return <DashboardLayout userRole="student"><div className="p-6">Could not load data.</div></DashboardLayout>
+    return <DashboardLayout userRole="student"><div className="p-6">An error occurred while loading test data.</div></DashboardLayout>
   }
   
   const handleUpdateScheduledTest = (test: TestResult) => {
@@ -274,15 +292,49 @@ export default function TestsPage() {
         {completedTests.length > 0 && analytics && (
           <>
              <div className="grid gap-4 md:grid-cols-3">
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">Total Tests</CardTitle>
-                        <FileText className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{analytics.totalTests}</div>
-                    </CardContent>
-                </Card>
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
+                            <CardHeader className="flex flex-row items-center justify-between pb-2">
+                                <CardTitle className="text-sm font-medium">Total Tests</CardTitle>
+                                <FileText className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-2xl font-bold">{analytics.totalTests}</div>
+                            </CardContent>
+                        </Card>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Test Breakdown</DialogTitle>
+                            <DialogDescription>Summary of all completed tests by type.</DialogDescription>
+                        </DialogHeader>
+                        <div className="py-4">
+                            <Accordion type="single" collapsible className="w-full">
+                                {Object.entries(analytics.testsByType).map(([type, tests]) => (
+                                    <AccordionItem value={type} key={type}>
+                                        <AccordionTrigger>
+                                            <div className="flex justify-between w-full pr-4">
+                                                <span className="font-semibold">{testTypeLabels[type]}</span>
+                                                <Badge variant="secondary">{tests.length} {tests.length === 1 ? 'Test' : 'Tests'}</Badge>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent>
+                                            <div className="space-y-2 pt-2">
+                                                {tests.map(test => (
+                                                    <div key={test.id} className="flex justify-between items-center text-sm p-2 rounded-md bg-muted/50">
+                                                        <span>{test.name}</span>
+                                                        <span className="font-medium">{test.total_marks_obtained}/{test.total_marks}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                            </Accordion>
+                        </div>
+                    </DialogContent>
+                </Dialog>
                  <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
                         <CardTitle className="text-sm font-medium">Average Score</CardTitle>
