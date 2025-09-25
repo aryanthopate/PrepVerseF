@@ -69,11 +69,17 @@ export function useProgressData(userId: string | undefined) {
                 throw rpcError;
             }
             
-            setData(progressData as ProgressData);
+            // The RPC function returns an object where exam_setting can be null if not found
+            if (progressData) {
+              setData(progressData as ProgressData);
+            } else {
+              setData(null);
+            }
 
         } catch (err: any) {
             console.error("Error fetching progress data:", err);
             setError(err.message || "An unknown error occurred.");
+            setData(null);
         } finally {
             setLoading(false);
         }

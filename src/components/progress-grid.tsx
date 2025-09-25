@@ -69,7 +69,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     if (initialData?.subjects && initialData.subjects.length > 0 && !activeSubjectId) {
       setActiveSubjectId(initialData.subjects[0].id);
     }
-  }, [initialData]);
+  }, [initialData, activeSubjectId]);
 
   const activeChapters = useMemo(() => {
     return data?.chapters.filter(c => c.subject_id === activeSubjectId) || [];
@@ -79,7 +79,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     return data?.subjects.find(s => s.id === activeSubjectId);
   }, [data?.subjects, activeSubjectId]);
 
-  if (!data?.exam_setting) {
+  if (!data || !data.exam_setting) {
     return <ExamSetupDialog onSetupComplete={onDataChange} />;
   }
 
