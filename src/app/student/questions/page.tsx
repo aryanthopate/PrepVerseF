@@ -373,7 +373,7 @@ export default function QuestionsPage() {
     <DashboardLayout userRole="student">
        <div className="grid gap-6">
         <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-semibold">Daily Question Log</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Daily Question Log</h1>
             <LogQuestionsDialog 
                 subjects={data.subjects} 
                 chapters={data.chapters}
@@ -402,7 +402,7 @@ export default function QuestionsPage() {
                 <Dialog>
                     <DialogTrigger asChild>
                          <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
-                            <CardHeader><CardTitle>Total Questions Solved</CardTitle><CardDescription>Your entire question-solving history.</CardDescription></CardHeader>
+                            <CardHeader><CardTitle className="text-base">Total Questions Solved</CardTitle><CardDescription>Your entire question-solving history.</CardDescription></CardHeader>
                             <CardContent><p className="text-3xl font-bold">{analytics?.totalQuestions.toLocaleString()}</p></CardContent>
                         </Card>
                     </DialogTrigger>
@@ -412,7 +412,7 @@ export default function QuestionsPage() {
                             <DialogDescription>A complete history of all questions you've logged.</DialogDescription>
                         </DialogHeader>
                         <div className="flex justify-end -mb-4">
-                            {Object.keys(totalBreakdown).length > 0 && totalBreakdownAccordionState.length > 0 &&
+                            {Object.keys(totalBreakdown).length > 0 && totalBreakdownAccordionState.length > 0 ?
                                 <Button
                                     variant="ghost"
                                     size="sm"
@@ -420,6 +420,15 @@ export default function QuestionsPage() {
                                 >
                                     Collapse All
                                 </Button>
+                            : totalBreakdownAccordionState.length === 0 && Object.keys(totalBreakdown).length > 0 ?
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm"
+                                    onClick={() => setTotalBreakdownAccordionState(Object.values(totalBreakdown).map(v => `total-subject-${v.id}`))}
+                                >
+                                    Expand All
+                                </Button>
+                                : null
                             }
                          </div>
                         <ScrollArea className="max-h-[60vh]">
@@ -461,7 +470,7 @@ export default function QuestionsPage() {
                     </DialogContent>
                 </Dialog>
                  <Card>
-                    <CardHeader><CardTitle>Overall Accuracy</CardTitle><CardDescription>Your accuracy across all subjects.</CardDescription></CardHeader>
+                    <CardHeader><CardTitle className="text-base">Overall Accuracy</CardTitle><CardDescription>Your accuracy across all subjects.</CardDescription></CardHeader>
                     <CardContent><p className="text-3xl font-bold">{accuracyAnalytics.accuracyPercentage.toFixed(1)}%</p></CardContent>
                 </Card>
                 <Dialog>
@@ -469,7 +478,7 @@ export default function QuestionsPage() {
                         <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
                             <CardHeader className="flex flex-row items-start justify-between">
                                 <div>
-                                    <CardTitle>Daily Stats</CardTitle>
+                                    <CardTitle className="text-base">Daily Stats</CardTitle>
                                     <CardDescription>
                                         {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
                                     </CardDescription>
@@ -504,6 +513,7 @@ export default function QuestionsPage() {
                     <DialogContent className="max-w-2xl">
                         <DialogHeader>
                             <DialogTitle>Daily Breakdown: {format(selectedDate, 'PPP')}</DialogTitle>
+                            <DialogDescription>A detailed summary of questions solved on this day.</DialogDescription>
                         </DialogHeader>
                         <ScrollArea className="max-h-[60vh]">
                           <div className="py-4 pr-6">
@@ -511,12 +521,7 @@ export default function QuestionsPage() {
                                 <Accordion type="multiple" defaultValue={Object.keys(dailyStats.breakdown)}>
                                 {Object.entries(dailyStats.breakdown).map(([subject, details]) => (
                                     <AccordionItem value={subject} key={subject}>
-                                        <AccordionTrigger>
-                                            <div className="flex justify-between w-full pr-4">
-                                                <span className='font-bold'>{subject}</span>
-                                                <span className="text-muted-foreground">{details.total} Questions</span>
-                                            </div>
-                                        </AccordionTrigger>
+                                        <AccordionTrigger className='font-bold'>{subject} ({details.total} Qs)</AccordionTrigger>
                                         <AccordionContent>
                                             <div className="space-y-2 pl-4">
                                             {Object.entries(details.chapters).map(([chapter, stats]) => (
@@ -691,7 +696,7 @@ export default function QuestionsPage() {
                                 <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
                             }
                          </div>
-                         <ScrollArea className="h-auto max-h-96">
+                         <ScrollArea className="max-h-96">
                             <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full pr-6">
                               {analytics?.bySubject.map(subject => (
                                 <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0">
