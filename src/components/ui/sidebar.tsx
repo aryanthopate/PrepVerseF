@@ -175,7 +175,22 @@ const Sidebar = React.forwardRef<
     },
     ref
   ) => {
-    const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+    const { isMobile, state, openMobile, setOpenMobile, setOpen } = useSidebar()
+    const isCollapsed = state === "collapsed";
+
+    const handleMouseEnter = () => {
+      if (isCollapsed) {
+        setOpen(true);
+      }
+    };
+
+    const handleMouseLeave = () => {
+      if (!isCollapsed) { // Only collapse if it was collapsed before hover
+        // A short delay can prevent accidental closing
+        setTimeout(() => setOpen(false), 100);
+      }
+    };
+
 
     if (collapsible === "none") {
       return (
@@ -220,6 +235,8 @@ const Sidebar = React.forwardRef<
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-variant={variant}
         data-side={side}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
       >
         {/* This is what handles the sidebar gap on desktop */}
         <div
@@ -353,14 +370,17 @@ SidebarInput.displayName = "SidebarInput"
 const SidebarHeader = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
->(({ className, ...props }, ref) => {
+>(({ className, children, ...props }, ref) => {
   return (
     <div
       ref={ref}
       data-sidebar="header"
       className={cn("flex flex-col gap-2 p-2", className)}
       {...props}
-    />
+    >
+      {children}
+      <Separator className="my-1 bg-sidebar-border" />
+    </div>
   )
 })
 SidebarHeader.displayName = "SidebarHeader"
