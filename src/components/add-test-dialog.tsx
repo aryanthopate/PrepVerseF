@@ -139,9 +139,9 @@ export function AddTestDialog({
         setNegativeMarks(String(existingTest.negative_marks));
         
         if (existingTest.status === 'completed') {
-            setCorrectQuestions(String(existingTest.correct_questions));
-            setIncorrectQuestions(String(existingTest.incorrect_questions));
-            setUnattemptedQuestions(String(existingTest.unattempted_questions));
+            setCorrectQuestions(String(existingTest.correct_questions || ''));
+            setIncorrectQuestions(String(existingTest.incorrect_questions || ''));
+            setUnattemptedQuestions(String(existingTest.unattempted_questions || ''));
             setTotalScore(String(existingTest.total_marks_obtained));
             const totalQ = (existingTest.correct_questions || 0) + (existingTest.incorrect_questions || 0) + (existingTest.unattempted_questions || 0);
             setTotalQuestions(String(totalQ));
@@ -169,13 +169,34 @@ export function AddTestDialog({
     const regex = allowDecimal ? /[^0-9.]/g : /[^0-9]/g;
     setter(value.replace(regex, ''));
   };
-  
+
+    useEffect(() => {
+        const numTotal = parseInt(totalQuestions, 10);
+        const numCorrect = parseInt(correctQuestions, 10);
+        const numIncorrect = parseInt(incorrectQuestions, 10);
+
+        if (!isNaN(numTotal) && !isNaN(numCorrect) && !isNaN(numIncorrect)) {
+            if (numTotal !== numCorrect + numIncorrect + parseInt(unattemptedQuestions || '0', 10)) {
+                 setUnattemptedQuestions(String(Math.max(0, numTotal - numCorrect - numIncorrect)))
+            }
+        }
+    }, [totalQuestions, correctQuestions, incorrectQuestions, unattemptedQuestions]);
+
     useEffect(() => {
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
         const numUnattempted = parseInt(unattemptedQuestions, 10);
 
         if (!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(numUnattempted)) {
+            setTotalQuestions(String(numCorrect + numIncorrect + numUnattempted));
+        }
+    }, [correctQuestions, incorrectQuestions, unattemptedQuestions]);
+  
+    useEffect(() => {
+        const numCorrect = parseInt(correctQuestions, 10);
+        const numIncorrect = parseInt(incorrectQuestions, 10);
+
+        if (!isNaN(numCorrect) && !isNaN(numIncorrect)) {
             const marksCorrect = parseFloat(marksForCorrect);
             const marksIncorrect = parseFloat(negativeMarks);
 
@@ -186,26 +207,7 @@ export function AddTestDialog({
                 setTotalScore('');
             }
         }
-    }, [correctQuestions, incorrectQuestions, unattemptedQuestions, marksForCorrect, negativeMarks]);
-
-    useEffect(() => {
-        const numTotal = parseInt(totalQuestions, 10);
-        const numCorrect = parseInt(correctQuestions, 10);
-        const numIncorrect = parseInt(incorrectQuestions, 10);
-
-        if(!isNaN(numTotal) && !isNaN(numCorrect) && numTotal >= numCorrect) {
-            setIncorrectQuestions(String(numTotal - numCorrect - (parseInt(unattemptedQuestions, 10) || 0)));
-        }
-    }, [totalQuestions, correctQuestions, unattemptedQuestions]);
-
-    useEffect(() => {
-        const numCorrect = parseInt(correctQuestions, 10);
-        const numIncorrect = parseInt(incorrectQuestions, 10);
-        const numUnattempted = parseInt(unattemptedQuestions, 10);
-        if(!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(numUnattempted)) {
-            setTotalQuestions(String(numCorrect + numIncorrect + numUnattempted));
-        }
-    }, [correctQuestions, incorrectQuestions, unattemptedQuestions]);
+    }, [correctQuestions, incorrectQuestions, marksForCorrect, negativeMarks]);
 
   const handleNext = () => {
     if (step === 1 && !testType) {
@@ -402,7 +404,7 @@ export function AddTestDialog({
                         <CardHeader>
                             <CardTitle className='text-lg'>Performance</CardTitle>
                         </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                              <div className="space-y-2">
                                 <Label htmlFor="total-q">Total Questions</Label>
                                 <Input id="total-q" value={totalQuestions} onChange={(e) => handleNumberChange(setTotalQuestions, e.target.value)} />
@@ -521,9 +523,8 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  onSelect={() => {
-                    handleSelect(option.value);
-                  }}
+                  onSelect={() => handleSelect(option.value)}
+                  value={option.label}
                 >
                   <Check
                     className={cn(
