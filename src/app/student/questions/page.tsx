@@ -7,7 +7,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from '@/components/ui/skeleton';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, ResponsiveContainer as BarResponsiveContainer } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar } from 'recharts';
 import { LogQuestionsDialog, QuestionLog } from '@/components/log-questions-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
 import { useToast } from '@/hooks/use-toast';
@@ -378,28 +378,28 @@ export default function QuestionsPage() {
                     <DialogTrigger asChild>
                         <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
                             <CardHeader className="flex flex-row items-start justify-between">
-                            <div>
-                                <CardTitle>Daily Stats</CardTitle>
-                                <CardDescription>
-                                    {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
-                                </CardDescription>
-                            </div>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
-                                        <CalendarIcon className="h-4 w-4" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" onClick={(e) => e.stopPropagation()}>
-                                <Calendar
-                                    mode="single"
-                                    selected={selectedDate}
-                                    onSelect={(date) => date && setSelectedDate(date)}
-                                    initialFocus
-                                    disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
-                                />
-                                </PopoverContent>
-                            </Popover>
+                                <div>
+                                    <CardTitle>Daily Stats</CardTitle>
+                                    <CardDescription>
+                                        {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
+                                    </CardDescription>
+                                </div>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+                                            <CalendarIcon className="h-4 w-4" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0" onClick={(e) => e.stopPropagation()}>
+                                    <Calendar
+                                        mode="single"
+                                        selected={selectedDate}
+                                        onSelect={(date) => date && setSelectedDate(date)}
+                                        initialFocus
+                                        disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                                    />
+                                    </PopoverContent>
+                                </Popover>
                             </CardHeader>
                             <CardContent>
                             <p className="text-3xl font-bold mb-2">{dailyStats.total.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Questions</span></p>
@@ -565,13 +565,13 @@ export default function QuestionsPage() {
                          </div>
                     </CardContent>
                 </Card>
-                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-5">
+                <Card className="md:col-span-2 lg:col-span-2 xl:col-span-5">
                    <Tabs defaultValue="subject" className="w-full">
                     <CardHeader>
                         <div className="flex flex-wrap justify-between items-center gap-2">
                           <div>
                             <CardTitle>Question Breakdown</CardTitle>
-                            <CardDescription>Explore questions solved by subject and chapter.</CardDescription>
+                            <CardDescription>Explore your question-solving habits by subject and chapter.</CardDescription>
                           </div>
                           <TabsList className="grid w-full max-w-[200px] grid-cols-2">
                             <TabsTrigger value="subject">By Subject</TabsTrigger>
@@ -580,15 +580,29 @@ export default function QuestionsPage() {
                         </div>
                     </CardHeader>
                     <CardContent>
-                       <TabsContent value="subject">
-                         <div className="mb-4 flex justify-end">
+                       <TabsContent value="subject" className="space-y-4">
+                        <div className="h-48">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart layout="vertical" data={analytics?.bySubject}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                                    <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                    <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={80} />
+                                    <Tooltip
+                                        cursor={{ fill: 'hsl(var(--accent))' }}
+                                        contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                                    />
+                                    <Bar dataKey="total" fill="hsl(var(--primary))" barSize={15} radius={[0, 4, 4, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                         <div className="flex justify-end -mt-4">
                             <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
                          </div>
                          <ScrollArea className="h-[280px]">
-                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState}>
+                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full">
                               {analytics?.bySubject.map(subject => (
-                                <AccordionItem value={`subject-${subject.id}`} key={subject.id}>
-                                  <AccordionTrigger className="text-base font-medium hover:no-underline">
+                                <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0">
+                                  <AccordionTrigger className="text-base font-medium hover:no-underline p-4 rounded-lg hover:bg-muted/50 data-[state=open]:bg-muted/50">
                                     <div className="flex items-center gap-4">
                                       {accordionState.includes(`subject-${subject.id}`) ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                                       <span>{subject.name}</span>
@@ -596,13 +610,14 @@ export default function QuestionsPage() {
                                     <span className="text-lg font-semibold">{subject.total.toLocaleString()} Qs</span>
                                   </AccordionTrigger>
                                   <AccordionContent>
-                                    <div className="pl-8 pr-4 space-y-2">
+                                    <div className="pl-8 pr-4 py-2 space-y-2 border-l ml-6">
                                       {subject.chapters.map(chapter => (
                                         <div key={chapter.id} className="flex justify-between items-center text-sm">
                                           <span className="text-muted-foreground">{chapter.name}</span>
                                           <span className="font-medium">{chapter.count.toLocaleString()} Qs</span>
                                         </div>
                                       ))}
+                                       {subject.chapters.length === 0 && <p className="text-sm text-muted-foreground">No questions logged for chapters in this subject yet.</p>}
                                     </div>
                                   </AccordionContent>
                                 </AccordionItem>
