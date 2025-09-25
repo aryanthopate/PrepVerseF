@@ -71,7 +71,10 @@ export default function TestsPage() {
   const [accuracyTestId, setAccuracyTestId] = useState<string>('overall');
   const [isAddCategoryOpen, setAddCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  
   const [analyzingCategory, setAnalyzingCategory] = useState<TestCategory | null>(null);
+  const [isAnalysisDialogOpen, setIsAnalysisDialogOpen] = useState(false);
+
 
   const fetchData = async () => {
     if (!user) return;
@@ -248,9 +251,6 @@ export default function TestsPage() {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
     } else {
         toast({ title: 'Category Deleted' });
-        if(analyzingCategory?.id === categoryToDelete.id) {
-          setAnalyzingCategory(null);
-        }
         fetchData();
     }
   };
@@ -547,7 +547,13 @@ export default function TestsPage() {
           <CardContent className="flex flex-wrap gap-2">
             {(data.categories || []).map(category => (
               <div key={category.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
-                <button className="text-sm font-normal px-2 hover:underline" onClick={() => setAnalyzingCategory(category)}>
+                <button 
+                  className="text-sm font-normal px-2 hover:underline"
+                  onClick={() => {
+                    setAnalyzingCategory(category);
+                    setIsAnalysisDialogOpen(true);
+                  }}
+                >
                   {category.name}
                 </button>
                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteCategory(category)}>
@@ -559,14 +565,12 @@ export default function TestsPage() {
           </CardContent>
         </Card>
 
-        {analyzingCategory && (
-            <CategoryAnalysisDialog 
-                category={analyzingCategory} 
-                tests={completedTests}
-                onOpenChange={(isOpen) => { if (!isOpen) setAnalyzingCategory(null); }}
-            />
-        )}
-
+        <CategoryAnalysisDialog 
+            category={analyzingCategory} 
+            tests={completedTests}
+            isOpen={isAnalysisDialogOpen}
+            onOpenChange={setIsAnalysisDialogOpen}
+        />
 
         <Card>
           <CardHeader>
@@ -715,12 +719,13 @@ export default function TestsPage() {
 }
 
 interface CategoryAnalysisDialogProps {
-    category: TestCategory;
+    category: TestCategory | null;
     tests: TestResult[];
+    isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
 }
 
-function CategoryAnalysisDialog({ category, tests, onOpenChange }: CategoryAnalysisDialogProps) {
+function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: CategoryAnalysisDialogProps) {
     const categoryAnalysisData = useMemo(() => {
         if (!category) return null;
 
@@ -745,7 +750,7 @@ function CategoryAnalysisDialog({ category, tests, onOpenChange }: CategoryAnaly
     }, [category, tests]);
 
     return (
-        <Dialog open={!!category} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-2xl">
             {category ? (
                <>
@@ -835,3 +840,4 @@ function CategoryAnalysisDialog({ category, tests, onOpenChange }: CategoryAnaly
 }
     
 
+    
