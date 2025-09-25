@@ -108,25 +108,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!authData.user) throw new Error("Sign up failed, no user returned");
 
     const name = `${firstName} ${lastName}`;
+    
+    // The trigger handles the insert. We now update the profile with name and role.
     const { error: profileError } = await supabase
       .from('profiles')
-      .insert({
-        id: authData.user.id,
+      .update({
         name,
         role,
         email,
-      });
+      })
+      .eq('id', authData.user.id);
 
     if (profileError) {
-        console.error('Error creating profile:', profileError);
-        // Supabase does not automatically delete the user on profile insert failure.
-        // You might want to handle this more gracefully in production.
-        // For now, we throw the error to the UI.
+        console.error('Error updating profile:', profileError);
         throw profileError;
     }
 
     if (role === 'student') {
-        // Generate a more secure and random key
         const secret_key = `sk_${crypto.randomUUID()}`;
         const { error: keyError } = await supabase
             .from('student_keys')
