@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ArrowRight, Calendar as CalendarIcon, Check, ChevronsUpDown, X } from 'lucide-react';
+import { Loader2, ArrowRight, Calendar as CalendarIcon, Check, ChevronsUpDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
@@ -148,17 +148,19 @@ export function AddTestDialog({
           setNegativeMarks(String(existingTest.negative_marks));
           
           if (existingTest.status === 'completed') {
-              setCorrectQuestions(String(existingTest.correct_questions || ''));
-              setIncorrectQuestions(String(existingTest.incorrect_questions || ''));
-              setUnattemptedQuestions(String(existingTest.unattempted_questions || ''));
-              const totalQ = (existingTest.correct_questions || 0) + (existingTest.incorrect_questions || 0) + (existingTest.unattempted_questions || 0);
-              setTotalQuestions(String(totalQ));
+              const correct = existingTest.correct_questions || 0;
+              const incorrect = existingTest.incorrect_questions || 0;
+              const unattempted = existingTest.unattempted_questions || 0;
+              setCorrectQuestions(String(correct));
+              setIncorrectQuestions(String(incorrect));
+              setUnattemptedQuestions(String(unattempted));
+              setTotalQuestions(String(correct + incorrect + unattempted));
               setIsScheduled(false); 
           } else {
-            setIsScheduled(false); // Make sure user can enter marks when updating a scheduled test
+            setIsScheduled(false);
           }
 
-          setStep(2); // Go directly to details
+          setStep(2);
       } else {
           resetState();
       }
@@ -184,6 +186,7 @@ export function AddTestDialog({
     const numCorrect = parseInt(correctQuestions, 10);
     const numIncorrect = parseInt(incorrectQuestions, 10);
     const numUnattempted = parseInt(unattemptedQuestions, 10);
+
     if (!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(numUnattempted)) {
         setTotalQuestions(String(numCorrect + numIncorrect + numUnattempted));
     }
@@ -219,73 +222,101 @@ export function AddTestDialog({
 
     setIsLoading(true);
 
-    let testData: Omit<TestResult, 'id' | 'user_id' | 'created_at' | 'category'>;
+    if (existingTest) {
+      // Logic for UPDATING an existing test
+      const numCorrect = parseInt(correctQuestions, 10);
+      const numIncorrect = parseInt(incorrectQuestions, 10);
+      const numUnattempted = parseInt(unattemptedQuestions, 10);
+      
+      if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
+        toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
+        setIsLoading(false);
+        return;
+      }
+      
+      const { error } = await supabase.rpc('update_test_result', {
+        p_test_id: existingTest.id,
+        p_name: testName,
+        p_category_id: categoryId ? Number(categoryId) : null,
+        p_test_date: testDate.toISOString(),
+        p_total_marks: finalTotalMarks,
+        p_marks_for_correct: finalMarksCorrect,
+        p_negative_marks: finalNegativeMarks,
+        p_correct_questions: numCorrect,
+        p_incorrect_questions: numIncorrect,
+        p_unattempted_questions: numUnattempted
+      });
 
-    if (isScheduled && !isUpdatingScheduled) {
-        testData = {
-            name: testName,
-            category_id: categoryId ? Number(categoryId) : null,
-            test_date: testDate.toISOString(),
-            test_type: testType,
-            subjects: selectedSubjects,
-            chapters: selectedChapters,
-            total_marks: finalTotalMarks,
-            marks_for_correct: finalMarksCorrect,
-            negative_marks: finalNegativeMarks,
-            correct_questions: 0,
-            incorrect_questions: 0,
-            unattempted_questions: 0,
-            total_marks_obtained: 0,
-            status: 'scheduled',
-        };
+      if (error) {
+        console.error("Update error:", error);
+        toast({ variant: 'destructive', title: 'Error', description: `Could not update the test. ${error.message}` });
+      } else {
+        toast({ title: 'Test Updated' });
+        onTestSaved();
+        handleOpenChange(false);
+      }
+
     } else {
-        const numCorrect = parseInt(correctQuestions, 10);
-        const numIncorrect = parseInt(incorrectQuestions, 10);
-        const numUnattempted = parseInt(unattemptedQuestions, 10);
-        
-        if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
-            toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
-            setIsLoading(false);
-            return;
-        }
+      // Logic for CREATING a new test
+      let newTestData: Omit<TestResult, 'id' | 'user_id' | 'created_at' | 'category'>;
 
-        const totalObtained = parseFloat(calculatedTotalScore);
-        if (isNaN(totalObtained)) {
-          toast({ variant: 'destructive', title: 'Calculation Error', description: 'Could not calculate final score.' });
-          setIsLoading(false);
-          return;
-        }
+      if (isScheduled) {
+          newTestData = {
+              name: testName,
+              category_id: categoryId ? Number(categoryId) : null,
+              test_date: testDate.toISOString(),
+              test_type: testType,
+              subjects: selectedSubjects,
+              chapters: selectedChapters,
+              total_marks: finalTotalMarks,
+              marks_for_correct: finalMarksCorrect,
+              negative_marks: finalNegativeMarks,
+              correct_questions: 0, incorrect_questions: 0, unattempted_questions: 0,
+              total_marks_obtained: 0,
+              status: 'scheduled',
+          };
+      } else {
+          const numCorrect = parseInt(correctQuestions, 10);
+          const numIncorrect = parseInt(incorrectQuestions, 10);
+          const numUnattempted = parseInt(unattemptedQuestions, 10);
+          
+          if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
+              toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
+              setIsLoading(false);
+              return;
+          }
+          const totalObtained = parseFloat(calculatedTotalScore);
 
-        testData = {
-            name: testName,
-            category_id: categoryId ? Number(categoryId) : null,
-            test_date: testDate.toISOString(),
-            test_type: testType,
-            subjects: selectedSubjects,
-            chapters: selectedChapters,
-            total_marks: finalTotalMarks,
-            marks_for_correct: finalMarksCorrect,
-            negative_marks: finalNegativeMarks,
-            correct_questions: numCorrect,
-            incorrect_questions: numIncorrect,
-            unattempted_questions: numUnattempted,
-            total_marks_obtained: totalObtained,
-            status: 'completed'
-        };
+          newTestData = {
+              name: testName,
+              category_id: categoryId ? Number(categoryId) : null,
+              test_date: testDate.toISOString(),
+              test_type: testType,
+              subjects: selectedSubjects,
+              chapters: selectedChapters,
+              total_marks: finalTotalMarks,
+              marks_for_correct: finalMarksCorrect,
+              negative_marks: finalNegativeMarks,
+              correct_questions: numCorrect,
+              incorrect_questions: numIncorrect,
+              unattempted_questions: numUnattempted,
+              total_marks_obtained: totalObtained,
+              status: 'completed'
+          };
+      }
+
+      const { error } = await supabase.from('test_results').insert({ ...newTestData, user_id: user.id });
+      
+      if (error) {
+        console.error("Save error:", error);
+        toast({ variant: 'destructive', title: 'Error', description: `Could not save the test. ${error.message}` });
+      } else {
+        toast({ title: 'Test Saved' });
+        onTestSaved();
+        handleOpenChange(false);
+      }
     }
-
-    const { error } = existingTest
-      ? await supabase.from('test_results').update({ ...testData, user_id: user.id }).eq('id', existingTest.id)
-      : await supabase.from('test_results').insert({ ...testData, user_id: user.id });
-
-    if (error) {
-      console.error("Save error:", error);
-      toast({ variant: 'destructive', title: 'Error', description: `Could not save the test. ${error.message}` });
-    } else {
-      toast({ title: existingTest ? 'Test Updated' : 'Test Saved' });
-      onTestSaved();
-      handleOpenChange(false);
-    }
+    
     setIsLoading(false);
   };
   
@@ -413,8 +444,8 @@ export function AddTestDialog({
                                 <Label htmlFor="incorrect-q">Incorrect Questions</Label>
                                 <Input id="incorrect-q" value={incorrectQuestions} onChange={(e) => handleNumberChange(setIncorrectQuestions, e.target.value)} />
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="unattempted-q">Unattempted</Label>
+                             <div className="space-y-2">
+                                <Label htmlFor="unattempted-q">Unattempted Questions</Label>
                                 <Input id="unattempted-q" value={unattemptedQuestions} onChange={(e) => handleNumberChange(setUnattemptedQuestions, e.target.value)} />
                             </div>
                             <div className="space-y-2">
