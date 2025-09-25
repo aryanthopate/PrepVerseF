@@ -19,13 +19,13 @@ const SubjectChaptersSchema = z.object({
   chapters: z.array(ChapterSchema).describe('A list of chapters for the subject.'),
 });
 
-export const GenerateChaptersInputSchema = z.object({
+const GenerateChaptersInputSchema = z.object({
   examName: z.string().describe('The name of the exam.'),
   subjects: z.array(z.string()).describe('A list of subjects for the exam.'),
 });
 export type GenerateChaptersInput = z.infer<typeof GenerateChaptersInputSchema>;
 
-export const GenerateChaptersOutputSchema = z.object({
+const GenerateChaptersOutputSchema = z.object({
   subjects: z.array(SubjectChaptersSchema).describe('A list of subjects with their corresponding chapters.'),
 });
 export type GenerateChaptersOutput = z.infer<typeof GenerateChaptersOutputSchema>;
