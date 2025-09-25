@@ -59,6 +59,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(fullUser);
       return fullUser;
     }
+    // If no profile, treat as logged out
+    setUser(null);
     return null;
   }, []);
 
