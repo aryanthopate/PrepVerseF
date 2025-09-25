@@ -567,7 +567,7 @@ export default function TestsPage() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
-                {data.categories.map(category => (
+                {(data.categories || []).map(category => (
                     <div key={category.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
                       <DialogTrigger asChild>
                         <button className="text-sm font-normal px-2 hover:underline" onClick={() => setAnalyzingCategory(category)}>
