@@ -10,6 +10,7 @@ interface UserProfile {
   name: string | null;
   role: 'student' | 'parent';
   photoURL?: string | null;
+  email?: string;
 }
 
 interface User extends SupabaseUser, UserProfile {}
@@ -63,7 +64,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   async function fetchUserProfile(supabaseUser: SupabaseUser) {
     const { data: profile, error } = await supabase
       .from('profiles')
-      .select('*')
+      .select('id, name, role, email, avatar_url')
       .eq('id', supabaseUser.id)
       .single();
 
@@ -88,7 +89,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (data.user) {
         const { data: profile } = await supabase
         .from('profiles')
-        .select('role')
+        .select('role, name')
         .eq('id', data.user.id)
         .single();
         if (profile) {
@@ -118,10 +119,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     if (profileError) {
         console.error('Error creating profile:', profileError);
+        // Supabase does not automatically delete the user on profile insert failure.
+        // You might want to handle this more gracefully in production.
+        // For now, we throw the error to the UI.
         throw profileError;
     }
 
     if (role === 'student') {
+        // Generate a more secure and random key
         const secret_key = `sk_${crypto.randomUUID()}`;
         const { error: keyError } = await supabase
             .from('student_keys')
