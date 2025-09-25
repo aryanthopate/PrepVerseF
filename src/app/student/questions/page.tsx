@@ -7,7 +7,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from '@/components/ui/skeleton';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, ResponsiveContainer as BarResponsiveContainer } from 'recharts';
 import { LogQuestionsDialog, QuestionLog } from '@/components/log-questions-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
 import { useToast } from '@/hooks/use-toast';
@@ -384,7 +384,7 @@ export default function QuestionsPage() {
                                     {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
                                 </CardDescription>
                             </div>
-                            <Popover onOpenChange={(e) => e.stopPropagation()}>
+                            <Popover>
                                 <PopoverTrigger asChild>
                                     <Button variant="outline" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
                                         <CalendarIcon className="h-4 w-4" />
