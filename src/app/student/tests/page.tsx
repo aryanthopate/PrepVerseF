@@ -136,8 +136,9 @@ export default function TestsPage() {
     setData(prevData => prevData ? ({ ...prevData, tests: prevData.tests.filter(t => t.id !== testId) }) : null);
 
     const { error } = await supabase.from('test_results').delete().eq('id', testId);
+
     if (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete test result.' });
+      toast({ variant: 'destructive', title: 'Error', description: `Failed to delete test. ${error.message}` });
       setData(prevData => prevData ? ({...prevData, tests: originalTests || []}) : null); // Revert
     } else {
       toast({ title: 'Test Result Deleted' });
@@ -277,7 +278,8 @@ export default function TestsPage() {
         setData(originalData); // Revert on failure
     } else {
         toast({ title: 'Category Deleted' });
-        // Optimistic update is sufficient on success
+        // After successful deletion, refetch to be safe
+        fetchData();
     }
   };
 
@@ -838,5 +840,3 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
-
-    
