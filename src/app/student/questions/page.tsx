@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -306,8 +305,11 @@ export default function QuestionsPage() {
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-5">
-                <Card className="md:col-span-2 lg:col-span-2 xl:col-span-3">
-                    <CardHeader><CardTitle>Questions Over Time</CardTitle></CardHeader>
+                <Card className="xl:col-span-3">
+                    <CardHeader>
+                        <CardTitle>Questions Over Time</CardTitle>
+                        <CardDescription>This chart shows the total number of questions you've solved each day.</CardDescription>
+                    </CardHeader>
                     <CardContent className="h-[250px] w-full">
                         <ResponsiveContainer>
                             <AreaChart data={analytics?.chartData}>
@@ -327,7 +329,10 @@ export default function QuestionsPage() {
                     </CardContent>
                 </Card>
                  <Card className="xl:col-span-2">
-                    <CardHeader><CardTitle>Correct vs. Incorrect</CardTitle></CardHeader>
+                    <CardHeader>
+                        <CardTitle>Accuracy Breakdown</CardTitle>
+                        <CardDescription>A quick look at your overall question accuracy.</CardDescription>
+                    </CardHeader>
                     <CardContent className="h-[250px] w-full flex items-center justify-center">
                          <div className="grid grid-cols-2 items-center gap-4 w-full">
                             <ResponsiveContainer width="100%" height={150}>
@@ -370,8 +375,11 @@ export default function QuestionsPage() {
                          </div>
                     </CardContent>
                 </Card>
-                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-5">
-                    <CardHeader><CardTitle>Subject Performance</CardTitle><CardDescription>Total questions solved and accuracy per subject.</CardDescription></CardHeader>
+                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-3">
+                    <CardHeader>
+                        <CardTitle>Subject Performance</CardTitle>
+                        <CardDescription>Total questions solved and accuracy for each subject.</CardDescription>
+                    </CardHeader>
                     <CardContent className="h-[300px] w-full">
                        <ResponsiveContainer>
                         <BarChart data={analytics?.topSubjectsChartData} layout="vertical" margin={{ left: 20, right: 20 }}>
@@ -383,6 +391,24 @@ export default function QuestionsPage() {
                           <Bar dataKey="total" fill="hsl(var(--primary))" name="Total Questions" radius={[0, 4, 4, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
+                    </CardContent>
+                </Card>
+                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-2">
+                    <CardHeader>
+                        <CardTitle>Top Chapters</CardTitle>
+                        <CardDescription>Chapters where you've solved the most questions.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ScrollArea className="h-[250px]">
+                            <div className="space-y-4">
+                                {analytics?.topChapters.map(([chapterName, count]) => (
+                                    <div key={chapterName} className="flex justify-between items-center">
+                                        <p className="text-sm font-medium">{chapterName}</p>
+                                        <p className="text-sm text-muted-foreground">{count} Qs</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
                     </CardContent>
                 </Card>
             </div>
