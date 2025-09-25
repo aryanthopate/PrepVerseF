@@ -91,10 +91,12 @@ export default function TestsPage() {
       if (categoriesRes.error) throw categoriesRes.error;
       
       const testData = (testsRes.data || []).map(t => {
+        const category = Array.isArray(t.category) ? t.category[0] : t.category;
         return {
           ...t,
-          category_id: t.category?.id || null
-        }
+          category,
+          category_id: category?.id ?? null,
+        };
       });
 
       setData({
@@ -356,7 +358,7 @@ export default function TestsPage() {
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
-                    <CardContent className="flex-grow cursor-pointer p-6" onClick={() => handleUpdateScheduledTest(test)}>
+                    <CardHeader className="cursor-pointer flex-grow p-6" onClick={() => handleUpdateScheduledTest(test)}>
                        <div className='flex flex-row items-start justify-between'>
                         <div>
                           <p className="text-lg font-semibold">{test.name}</p>
@@ -369,16 +371,13 @@ export default function TestsPage() {
                         <span>Ready to Enter Marks</span>
                         <ArrowRight className="h-4 w-4" />
                       </div>
-                    </CardContent>
+                    </CardHeader>
                      <CardFooter className="p-2 border-t flex justify-end">
                        <Button 
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(test.id);
-                          }}
+                          onClick={() => handleDelete(test.id)}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -839,3 +838,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    
