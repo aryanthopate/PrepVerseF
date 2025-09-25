@@ -166,12 +166,11 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
                 </Avatar>
                 <div className="hidden md:flex flex-col items-start">
                     <span className="font-medium text-sm">{user?.name}</span>
-                    <span className="text-xs text-muted-foreground">{user?.email}</span>
                 </div>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel>{user?.name}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href={userRole === "student" ? "/student/profile" : "/parent/profile"}>Profile</Link>
