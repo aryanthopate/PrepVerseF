@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowUp, ArrowDown, Trash, Edit, Calendar as CalendarIcon, X as XIcon } from 'lucide-react';
+import { ArrowUp, ArrowDown, Trash, Edit, Calendar as CalendarIcon, X as XIcon, Minus, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DateRange } from 'react-day-picker';
@@ -27,6 +27,9 @@ import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 
 interface QuestionAnalyticsData {
   subjects: Subject[];
@@ -46,6 +49,7 @@ export default function QuestionsPage() {
   const [editingLog, setEditingLog] = useState<QuestionLog | null>(null);
   const [sortConfig, setSortConfig] = useState<{ key: keyof QuestionLog; direction: 'asc' | 'desc' } | null>({ key: 'created_at', direction: 'desc' });
   const [currentPage, setCurrentPage] = useState(1);
+  const [accordionState, setAccordionState] = useState<string[]>([]);
   
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
@@ -209,8 +213,8 @@ export default function QuestionsPage() {
   }, [data?.logs, accuracyFilter, accuracySubjectId, accuracyChapterId, chapterMap, subjectMap]);
 
   const analytics = useMemo(() => {
-    if (!data?.logs) return null;
-    const logs = data.logs;
+    if (!data) return null;
+    const { logs, subjects, chapters } = data;
 
     const totalQuestions = logs.reduce((sum, log) => sum + log.total_questions, 0);
     
@@ -229,36 +233,39 @@ export default function QuestionsPage() {
 
     const chartData = Object.entries(solvedByDay).map(([date, count]) => ({ date, count })).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
-    const bySubject = logs.reduce((acc, log) => {
-      const chapterInfo = chapterMap.get(log.chapter_id);
-      const subjectName = chapterInfo ? subjectMap.get(chapterInfo.subjectId) : 'Unknown';
-      if (subjectName && subjectName !== 'Unknown') {
-        if (!acc[subjectName]) acc[subjectName] = { total: 0, correct: 0 };
-        acc[subjectName].total += log.total_questions;
-        acc[subjectName].correct += log.correct_questions;
-      }
-      return acc;
-    }, {} as Record<string, { total: number, correct: number }>);
+    const bySubject = subjects.map(subject => {
+        const subjectChapters = chapters.filter(c => c.subject_id === subject.id);
+        const chapterIds = subjectChapters.map(c => c.id);
+        const subjectLogs = logs.filter(log => chapterIds.includes(log.chapter_id));
+        const total = subjectLogs.reduce((sum, log) => sum + log.total_questions, 0);
+        const correct = subjectLogs.reduce((sum, log) => sum + log.correct_questions, 0);
 
-    const byChapter = logs.reduce((acc, log) => {
-      const chapterInfo = chapterMap.get(log.chapter_id);
-      if (chapterInfo) {
-        if (!acc[chapterInfo.name]) acc[chapterInfo.name] = 0;
-        acc[chapterInfo.name] += log.total_questions;
-      }
-      return acc;
-    }, {} as Record<string, number>);
+        const chaptersWithCounts = subjectChapters.map(chapter => {
+             const chapterLogs = subjectLogs.filter(log => log.chapter_id === chapter.id);
+             const count = chapterLogs.reduce((sum, log) => sum + log.total_questions, 0);
+             return { id: chapter.id, name: chapter.name, count };
+        }).sort((a, b) => b.count - a.count);
 
-    const topChapters = Object.entries(byChapter).sort(([, a], [, b]) => b - a).slice(0, 5);
-    const topSubjectsChartData = Object.entries(bySubject).map(([name, data]) => ({
-      name,
-      total: data.total,
-      accuracy: data.total > 0 ? (data.correct / data.total) * 100 : 0
-    })).sort((a,b) => b.total - a.total);
+        return {
+            id: subject.id,
+            name: subject.name,
+            total,
+            accuracy: total > 0 ? (correct / total) * 100 : 0,
+            chapters: chaptersWithCounts
+        };
+    }).sort((a, b) => b.total - a.total);
 
 
-    return { totalQuestions, questionsToday, chartData, topSubjectsChartData, topChapters };
-  }, [data?.logs, chapterMap, subjectMap]);
+    const allChaptersWithCounts = chapters.map(chapter => {
+      const count = logs.filter(log => log.chapter_id === chapter.id).reduce((sum, log) => sum + log.total_questions, 0);
+      return { name: chapter.name, count };
+    });
+
+    const topChapters = allChaptersWithCounts.sort((a,b) => b.count - a.count).slice(0, 5);
+    
+
+    return { totalQuestions, questionsToday, chartData, bySubject, topChapters };
+  }, [data]);
 
 
   if (loading) {
@@ -441,41 +448,65 @@ export default function QuestionsPage() {
                          </div>
                     </CardContent>
                 </Card>
-                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-3">
+                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-5">
+                   <Tabs defaultValue="subject" className="w-full">
                     <CardHeader>
-                        <CardTitle>Subject Performance</CardTitle>
-                        <CardDescription>Total questions solved and accuracy for each subject.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="h-[300px] w-full">
-                       <ResponsiveContainer>
-                        <BarChart data={analytics?.topSubjectsChartData} layout="vertical" margin={{ left: 20, right: 20 }} barSize={20}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                          <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                          <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} width={80} tickLine={false} axisLine={false}/>
-                          <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }} formatter={(value, name) => name === 'accuracy' ? `${(value as number).toFixed(1)}%` : value} />
-                          <Legend />
-                          <Bar dataKey="total" fill="hsl(var(--primary))" name="Total Questions" radius={[0, 4, 4, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </CardContent>
-                </Card>
-                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Top Chapters</CardTitle>
-                        <CardDescription>Chapters where you've solved the most questions.</CardDescription>
+                        <div className="flex flex-wrap justify-between items-center gap-2">
+                          <div>
+                            <CardTitle>Question Breakdown</CardTitle>
+                            <CardDescription>Explore questions solved by subject and chapter.</CardDescription>
+                          </div>
+                          <TabsList className="grid w-full max-w-[200px] grid-cols-2">
+                            <TabsTrigger value="subject">By Subject</TabsTrigger>
+                            <TabsTrigger value="chapter">Top 5</TabsTrigger>
+                          </TabsList>
+                        </div>
                     </CardHeader>
                     <CardContent>
-                        <ScrollArea className="h-[250px]">
+                       <TabsContent value="subject">
+                         <div className="mb-4 flex justify-end">
+                            <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
+                         </div>
+                         <ScrollArea className="h-[280px]">
+                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState}>
+                              {analytics?.bySubject.map(subject => (
+                                <AccordionItem value={`subject-${subject.id}`} key={subject.id}>
+                                  <AccordionTrigger className="text-base font-medium hover:no-underline">
+                                    <div className="flex items-center gap-4">
+                                      {accordionState.includes(`subject-${subject.id}`) ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                                      <span>{subject.name}</span>
+                                    </div>
+                                    <span className="text-lg font-semibold">{subject.total.toLocaleString()} Qs</span>
+                                  </AccordionTrigger>
+                                  <AccordionContent>
+                                    <div className="pl-8 pr-4 space-y-2">
+                                      {subject.chapters.map(chapter => (
+                                        <div key={chapter.id} className="flex justify-between items-center text-sm">
+                                          <span className="text-muted-foreground">{chapter.name}</span>
+                                          <span className="font-medium">{chapter.count.toLocaleString()} Qs</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </AccordionContent>
+                                </AccordionItem>
+                              ))}
+                            </Accordion>
+                         </ScrollArea>
+                       </TabsContent>
+                       <TabsContent value="chapter">
+                         <ScrollArea className="h-[320px]">
                             <div className="space-y-4">
-                                {analytics?.topChapters.map(([chapterName, count]) => (
-                                    <div key={chapterName} className="flex justify-between items-center">
-                                        <p className="text-sm font-medium">{chapterName}</p>
-                                        <p className="text-sm text-muted-foreground">{count} Qs</p>
+                                {analytics?.topChapters.map(({name, count}) => (
+                                    <div key={name} className="flex justify-between items-center p-2 rounded-md hover:bg-muted/50">
+                                        <p className="text-sm font-medium">{name}</p>
+                                        <p className="text-sm font-semibold">{count.toLocaleString()} Qs</p>
                                     </div>
                                 ))}
                             </div>
-                        </ScrollArea>
+                         </ScrollArea>
+                       </TabsContent>
                     </CardContent>
+                   </Tabs>
                 </Card>
             </div>
             
