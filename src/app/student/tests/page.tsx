@@ -59,7 +59,7 @@ export default function TestsPage() {
   const { toast } = useToast();
   const [data, setData] = useState<TestAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isAddTestDialogOpen, setAddTestDialogOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<TestResult | null>(null);
   
   // Filters
@@ -72,7 +72,6 @@ export default function TestsPage() {
   const [isAddCategoryOpen, setAddCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [analyzingCategory, setAnalyzingCategory] = useState<TestCategory | null>(null);
-
 
   const fetchData = async () => {
     if (!user) return;
@@ -116,7 +115,7 @@ export default function TestsPage() {
   
   const handleEdit = (test: TestResult) => {
     setEditingTest(test);
-    setIsDialogOpen(true);
+    setAddTestDialogOpen(true);
   };
 
   const handleDelete = async (testId: number) => {
@@ -249,32 +248,12 @@ export default function TestsPage() {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
     } else {
         toast({ title: 'Category Deleted' });
+        if(analyzingCategory?.id === categoryToDelete.id) {
+          setAnalyzingCategory(null);
+        }
         fetchData();
     }
   };
-
-  const categoryAnalysisData = useMemo(() => {
-    if (!analyzingCategory) return null;
-
-    const categoryTests = completedTests.filter(t => t.category_id === analyzingCategory.id);
-    if (categoryTests.length === 0) return null;
-
-    const totalTests = categoryTests.length;
-    const avgScore = categoryTests.reduce((acc, t) => acc + (t.total_marks_obtained / t.total_marks) * 100, 0) / totalTests;
-    
-    const totalCorrect = categoryTests.reduce((acc, t) => acc + (t.correct_questions || 0), 0);
-    const totalIncorrect = categoryTests.reduce((acc, t) => acc + (t.incorrect_questions || 0), 0);
-    const totalAttempted = totalCorrect + totalIncorrect;
-    const accuracy = totalAttempted > 0 ? (totalCorrect / totalAttempted) * 100 : 0;
-
-    const scoreOverTime = [...categoryTests].sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()).map(t => ({
-      date: new Date(t.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      name: t.name,
-      score: ((t.total_marks_obtained / t.total_marks) * 100).toFixed(2),
-    }));
-
-    return { totalTests, avgScore, accuracy, scoreOverTime, tests: categoryTests };
-  }, [analyzingCategory, completedTests]);
 
 
   if (loading) {
@@ -295,7 +274,7 @@ export default function TestsPage() {
   
   const handleUpdateScheduledTest = (test: TestResult) => {
     setEditingTest(test);
-    setIsDialogOpen(true);
+    setAddTestDialogOpen(true);
   }
 
   return (
@@ -312,8 +291,8 @@ export default function TestsPage() {
               chapters={data.chapters}
               categories={data.categories}
               onTestSaved={handleTestSaved}
-              isOpen={isDialogOpen}
-              setIsOpen={setIsDialogOpen}
+              isOpen={isAddTestDialogOpen}
+              setIsOpen={setAddTestDialogOpen}
               existingTest={editingTest}
               setEditingTest={setEditingTest}
             />
@@ -533,140 +512,61 @@ export default function TestsPage() {
           </>
         )}
 
-        <Dialog onOpenChange={(isOpen) => { if (!isOpen) setAnalyzingCategory(null); }}>
-          <Card className="mb-6">
-            <CardHeader>
-              <div className="flex justify-between items-center">
-                <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
-                <Dialog open={isAddCategoryOpen} onOpenChange={setAddCategoryOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                      <PlusCircle className="h-4 w-4 mr-2" />
-                      Add Category
-                    </Button>
-                  </DialogTrigger>
-                   <DialogContent>
-                      <DialogHeader>
-                          <DialogTitle>Add a New Category</DialogTitle>
-                          <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
-                      </DialogHeader>
-                      <div className="grid gap-4 py-4">
-                          <Label htmlFor="new-category-name">Category Name</Label>
-                          <Input 
-                              id="new-category-name"
-                              value={newCategoryName}
-                              onChange={(e) => setNewCategoryName(e.target.value)}
-                              placeholder="e.g., JEE Advanced"
-                          />
-                      </div>
-                      <DialogFooter>
-                          <Button onClick={handleAddCategory}>Add Category</Button>
-                      </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+        <Card className="mb-6">
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
+              <Dialog open={isAddCategoryOpen} onOpenChange={setAddCategoryOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="ghost" size="sm">
+                    <PlusCircle className="h-4 w-4 mr-2" />
+                    Add Category
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add a New Category</DialogTitle>
+                    <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <Label htmlFor="new-category-name">Category Name</Label>
+                    <Input
+                      id="new-category-name"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="e.g., JEE Advanced"
+                    />
+                  </div>
+                  <DialogFooter>
+                    <Button onClick={handleAddCategory}>Add Category</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {(data.categories || []).map(category => (
+              <div key={category.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
+                <button className="text-sm font-normal px-2 hover:underline" onClick={() => setAnalyzingCategory(category)}>
+                  {category.name}
+                </button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteCategory(category)}>
+                  <Trash className="h-3 w-3" />
+                </Button>
               </div>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-                {(data.categories || []).map(category => (
-                    <div key={category.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
-                      <DialogTrigger asChild>
-                        <button className="text-sm font-normal px-2 hover:underline" onClick={() => setAnalyzingCategory(category)}>
-                          {category.name}
-                        </button>
-                      </DialogTrigger>
-                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteCategory(category)}>
-                            <Trash className="h-3 w-3" />
-                       </Button>
-                    </div>
-                ))}
-                {data.categories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
-            </CardContent>
-          </Card>
-          <DialogContent className="max-w-2xl">
-            {analyzingCategory ? (
-               <>
-                <DialogHeader>
-                  <DialogTitle>Analysis for Category: {analyzingCategory.name}</DialogTitle>
-                  <DialogDescription>
-                    Here's a performance breakdown for all tests in the "{analyzingCategory.name}" category.
-                  </DialogDescription>
-                </DialogHeader>
-                <ScrollArea className="max-h-[70vh]">
-                  {categoryAnalysisData ? (
-                    <div className="grid gap-6 py-4 pr-6">
-                      <div className="grid gap-4 md:grid-cols-3">
-                        <Card>
-                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Tests</CardTitle></CardHeader>
-                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.totalTests}</div></CardContent>
-                        </Card>
-                        <Card>
-                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Average Score</CardTitle></CardHeader>
-                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.avgScore.toFixed(2)}%</div></CardContent>
-                        </Card>
-                        <Card>
-                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle></CardHeader>
-                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.accuracy.toFixed(2)}%</div></CardContent>
-                        </Card>
-                      </div>
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-base">Score Over Time</CardTitle>
-                        </CardHeader>
-                        <CardContent className="h-[200px]">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={categoryAnalysisData.scoreOverTime}>
-                                <defs>
-                                    <linearGradient id="catScoreGradient" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
-                                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
-                                <Tooltip 
-                                  contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
-                                  formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
-                                />
-                                <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#catScoreGradient)" />
-                            </AreaChart>
-                          </ResponsiveContainer>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader><CardTitle className="text-base">Tests in this Category</CardTitle></CardHeader>
-                        <CardContent>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Test Name</TableHead>
-                                <TableHead>Date</TableHead>
-                                <TableHead className="text-right">Score</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {categoryAnalysisData.tests.map(test => (
-                                <TableRow key={test.id}>
-                                  <TableCell className="font-medium">{test.name}</TableCell>
-                                  <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
-                                  <TableCell className="text-right">{test.total_marks_obtained}/{test.total_marks}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  ) : (
-                    <div className="text-center py-10 text-muted-foreground">
-                      No completed tests found for this category.
-                    </div>
-                  )}
-                </ScrollArea>
-               </>
-            ) : null }
-          </DialogContent>
-        </Dialog>
+            ))}
+            {data.categories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
+          </CardContent>
+        </Card>
+
+        {analyzingCategory && (
+            <CategoryAnalysisDialog 
+                category={analyzingCategory} 
+                tests={completedTests}
+                onOpenChange={(isOpen) => { if (!isOpen) setAnalyzingCategory(null); }}
+            />
+        )}
+
 
         <Card>
           <CardHeader>
@@ -814,4 +714,124 @@ export default function TestsPage() {
   );
 }
 
+interface CategoryAnalysisDialogProps {
+    category: TestCategory;
+    tests: TestResult[];
+    onOpenChange: (isOpen: boolean) => void;
+}
+
+function CategoryAnalysisDialog({ category, tests, onOpenChange }: CategoryAnalysisDialogProps) {
+    const categoryAnalysisData = useMemo(() => {
+        if (!category) return null;
+
+        const categoryTests = tests.filter(t => t.category_id === category.id);
+        if (categoryTests.length === 0) return null;
+
+        const totalTests = categoryTests.length;
+        const avgScore = categoryTests.reduce((acc, t) => acc + (t.total_marks_obtained / t.total_marks) * 100, 0) / totalTests;
+        
+        const totalCorrect = categoryTests.reduce((acc, t) => acc + (t.correct_questions || 0), 0);
+        const totalIncorrect = categoryTests.reduce((acc, t) => acc + (t.incorrect_questions || 0), 0);
+        const totalAttempted = totalCorrect + totalIncorrect;
+        const accuracy = totalAttempted > 0 ? (totalCorrect / totalAttempted) * 100 : 0;
+
+        const scoreOverTime = [...categoryTests].sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()).map(t => ({
+        date: new Date(t.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        name: t.name,
+        score: ((t.total_marks_obtained / t.total_marks) * 100).toFixed(2),
+        }));
+
+        return { totalTests, avgScore, accuracy, scoreOverTime, tests: categoryTests };
+    }, [category, tests]);
+
+    return (
+        <Dialog open={!!category} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-2xl">
+            {category ? (
+               <>
+                <DialogHeader>
+                  <DialogTitle>Analysis for Category: {category.name}</DialogTitle>
+                  <DialogDescription>
+                    Here's a performance breakdown for all tests in the "{category.name}" category.
+                  </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="max-h-[70vh]">
+                  {categoryAnalysisData ? (
+                    <div className="grid gap-6 py-4 pr-6">
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <Card>
+                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Tests</CardTitle></CardHeader>
+                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.totalTests}</div></CardContent>
+                        </Card>
+                        <Card>
+                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Average Score</CardTitle></CardHeader>
+                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.avgScore.toFixed(2)}%</div></CardContent>
+                        </Card>
+                        <Card>
+                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle></CardHeader>
+                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.accuracy.toFixed(2)}%</div></CardContent>
+                        </Card>
+                      </div>
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="text-base">Score Over Time</CardTitle>
+                        </CardHeader>
+                        <CardContent className="h-[200px]">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={categoryAnalysisData.scoreOverTime}>
+                                <defs>
+                                    <linearGradient id="catScoreGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                                <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
+                                <Tooltip 
+                                  contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                                  formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
+                                />
+                                <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#catScoreGradient)" />
+                            </AreaChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader><CardTitle className="text-base">Tests in this Category</CardTitle></CardHeader>
+                        <CardContent>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Test Name</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead className="text-right">Score</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {categoryAnalysisData.tests.map(test => (
+                                <TableRow key={test.id}>
+                                  <TableCell className="font-medium">{test.name}</TableCell>
+                                  <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
+                                  <TableCell className="text-right">{test.total_marks_obtained}/{test.total_marks}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  ) : (
+                    <div className="text-center py-10 text-muted-foreground">
+                      No completed tests found for this category.
+                    </div>
+                  )}
+                </ScrollArea>
+               </>
+            ) : null }
+            </DialogContent>
+        </Dialog>
+    )
+}
     
+
