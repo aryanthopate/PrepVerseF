@@ -34,35 +34,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setLoading(true);
-        if (session) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('id, name, role, email, avatar_url')
-            .eq('id', session.user.id)
-            .single();
+    const fetchUser = async (session: Session | null) => {
+      if (session) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('id, name, role, email, avatar_url')
+          .eq('id', session.user.id)
+          .single();
 
-          if (profile) {
-            const fullUser: User = {
-              ...session.user,
-              id: profile.id,
-              name: profile.name,
-              role: profile.role,
-              photoURL: profile.avatar_url,
-              email: session.user.email,
-            };
-            setUser(fullUser);
-            if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
-              router.push(fullUser.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
-            }
-          } else {
-             await supabase.auth.signOut();
-             setUser(null);
+        if (profile) {
+          const fullUser: User = {
+            ...session.user,
+            id: profile.id,
+            name: profile.name,
+            role: profile.role,
+            photoURL: profile.avatar_url,
+            email: session.user.email,
+          };
+          setUser(fullUser);
+          return fullUser;
+        }
+      }
+      setUser(null);
+      return null;
+    };
+    
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        setLoading(true);
+        const currentUser = await fetchUser(session);
+        if (currentUser) {
+          if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
+            router.push(currentUser.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
           }
         } else {
-          setUser(null);
            if (pathname.startsWith('/student') || pathname.startsWith('/parent')) {
             router.push('/login');
           }
@@ -94,7 +99,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const signup = async (email: string, password: string, firstName: string, lastName: string, role: 'student' | 'parent') => {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
