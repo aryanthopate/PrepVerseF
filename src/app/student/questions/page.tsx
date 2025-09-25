@@ -36,6 +36,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { Separator } from '@/components/ui/separator';
 
 
 interface QuestionAnalyticsData {
@@ -581,9 +582,9 @@ export default function QuestionsPage() {
                     </CardHeader>
                     <CardContent>
                        <TabsContent value="subject" className="space-y-4">
-                        <div className="h-48">
+                        <div className="h-48 pr-6">
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart layout="vertical" data={analytics?.bySubject}>
+                                <BarChart layout="vertical" data={analytics?.bySubject.slice().reverse()}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
                                     <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                                     <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={80} />
@@ -595,10 +596,13 @@ export default function QuestionsPage() {
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
+                         <Separator />
                          <div className="flex justify-end -mt-4">
-                            <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
+                            {accordionState.length > 0 && 
+                                <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
+                            }
                          </div>
-                         <ScrollArea className="h-[280px]">
+                         <ScrollArea className="h-auto">
                             <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full">
                               {analytics?.bySubject.map(subject => (
                                 <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0">
@@ -626,16 +630,17 @@ export default function QuestionsPage() {
                          </ScrollArea>
                        </TabsContent>
                        <TabsContent value="chapter">
-                         <ScrollArea className="h-[320px]">
-                            <div className="space-y-4">
-                                {analytics?.topChapters.map(({name, count}) => (
-                                    <div key={name} className="flex justify-between items-center p-2 rounded-md hover:bg-muted/50">
+                         <div className="space-y-2">
+                            {analytics?.topChapters.map(({name, count}, index) => (
+                                <div key={name} className="flex justify-between items-center p-3 rounded-md hover:bg-muted/50">
+                                    <div className="flex items-center gap-4">
+                                        <span className="text-muted-foreground font-mono text-sm">{index + 1}.</span>
                                         <p className="text-sm font-medium">{name}</p>
-                                        <p className="text-sm font-semibold">{count.toLocaleString()} Qs</p>
                                     </div>
-                                ))}
-                            </div>
-                         </ScrollArea>
+                                    <p className="text-sm font-semibold">{count.toLocaleString()} Qs</p>
+                                </div>
+                            ))}
+                        </div>
                        </TabsContent>
                     </CardContent>
                    </Tabs>
