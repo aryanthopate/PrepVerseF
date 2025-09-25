@@ -7,8 +7,8 @@ import { AuthProvider } from "@/context/auth-context";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Student Analytics",
-  description: "A modern dashboard for student analytics.",
+  title: "PrepVerse",
+  description: "A modern platform for personalized learning.",
 };
 
 export default function RootLayout({

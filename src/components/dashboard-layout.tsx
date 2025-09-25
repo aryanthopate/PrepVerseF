@@ -8,7 +8,7 @@ import {
   PanelLeft,
   LogOut,
   Users,
-  Key,
+  Rocket,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -61,8 +61,8 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
                 href="/"
                 className="flex items-center gap-2 font-semibold"
               >
-                <Book className="h-6 w-6" />
-                {isSidebarOpen && <span>Analytics</span>}
+                <Rocket className="h-6 w-6" />
+                {isSidebarOpen && <span>PrepVerse</span>}
               </Link>
             </div>
             <nav className="flex-1 grid items-start px-4 text-sm font-medium">
