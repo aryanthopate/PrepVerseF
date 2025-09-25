@@ -7,7 +7,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from '@/components/ui/skeleton';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Legend, Text } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { LogQuestionsDialog, QuestionLog } from '@/components/log-questions-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
 import { useToast } from '@/hooks/use-toast';
@@ -29,6 +29,13 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 
 
 interface QuestionAnalyticsData {
@@ -223,9 +230,33 @@ export default function QuestionsPage() {
     const correct = logsForDay.reduce((sum, log) => sum + log.correct_questions, 0);
     const incorrect = logsForDay.reduce((sum, log) => sum + log.incorrect_questions, 0);
     const accuracy = total > 0 ? (correct / total) * 100 : 0;
+
+    const breakdown = logsForDay.reduce((acc, log) => {
+      const chapter = chapterMap.get(log.chapter_id);
+      if (!chapter) return acc;
+      
+      const subject = subjectMap.get(chapter.subjectId);
+      if (!subject) return acc;
+
+      if (!acc[subject]) {
+        acc[subject] = { total: 0, chapters: {} };
+      }
+      
+      acc[subject].total += log.total_questions;
+
+      if (!acc[subject].chapters[chapter.name]) {
+        acc[subject].chapters[chapter.name] = { total: 0, correct: 0, incorrect: 0 };
+      }
+
+      acc[subject].chapters[chapter.name].total += log.total_questions;
+      acc[subject].chapters[chapter.name].correct += log.correct_questions;
+      acc[subject].chapters[chapter.name].incorrect += log.incorrect_questions;
+      
+      return acc;
+    }, {} as Record<string, { total: number, chapters: Record<string, { total: number, correct: number, incorrect: number }>}>);
     
-    return { total, correct, incorrect, accuracy };
-  }, [data?.logs, selectedDate]);
+    return { total, correct, incorrect, accuracy, breakdown };
+  }, [data?.logs, selectedDate, chapterMap, subjectMap]);
 
   const analytics = useMemo(() => {
     if (!data) return null;
@@ -343,39 +374,85 @@ export default function QuestionsPage() {
                     <CardHeader><CardTitle>Overall Accuracy</CardTitle><CardDescription>Your accuracy across all subjects.</CardDescription></CardHeader>
                     <CardContent><p className="text-3xl font-bold">{accuracyAnalytics.accuracyPercentage.toFixed(1)}%</p></CardContent>
                 </Card>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                      <div>
-                        <CardTitle>Daily Stats</CardTitle>
-                        <CardDescription>
-                            {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
-                        </CardDescription>
-                      </div>
-                       <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" size="icon" className="h-8 w-8">
-                            <CalendarIcon className="h-4 w-4" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <Calendar
-                            mode="single"
-                            selected={selectedDate}
-                            onSelect={(date) => date && setSelectedDate(date)}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-3xl font-bold mb-2">{dailyStats.total.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Questions</span></p>
-                      <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1">
-                        <span>{dailyStats.accuracy.toFixed(1)}% Acc</span>
-                        <span className="text-green-500">{dailyStats.correct} Correct</span>
-                        <span className="text-red-500">{dailyStats.incorrect} Incorrect</span>
-                      </div>
-                    </CardContent>
-                </Card>
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
+                            <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle>Daily Stats</CardTitle>
+                                <CardDescription>
+                                    {isEqual(startOfDay(selectedDate), startOfToday()) ? 'Your performance today.' : `Stats for ${format(selectedDate, 'PPP')}.`}
+                                </CardDescription>
+                            </div>
+                            <Popover onOpenChange={(e) => e.stopPropagation()}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+                                        <CalendarIcon className="h-4 w-4" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" onClick={(e) => e.stopPropagation()}>
+                                <Calendar
+                                    mode="single"
+                                    selected={selectedDate}
+                                    onSelect={(date) => date && setSelectedDate(date)}
+                                    initialFocus
+                                    disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                                />
+                                </PopoverContent>
+                            </Popover>
+                            </CardHeader>
+                            <CardContent>
+                            <p className="text-3xl font-bold mb-2">{dailyStats.total.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Questions</span></p>
+                            <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1">
+                                <span>{dailyStats.accuracy.toFixed(1)}% Acc</span>
+                                <span className="text-green-500">{dailyStats.correct} Correct</span>
+                                <span className="text-red-500">{dailyStats.incorrect} Incorrect</span>
+                            </div>
+                            </CardContent>
+                        </Card>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Daily Breakdown: {format(selectedDate, 'PPP')}</DialogTitle>
+                        </DialogHeader>
+                        <ScrollArea className="max-h-[60vh]">
+                          <div className="py-4 pr-6">
+                            {Object.keys(dailyStats.breakdown).length > 0 ? (
+                                <Accordion type="multiple" defaultValue={Object.keys(dailyStats.breakdown)}>
+                                {Object.entries(dailyStats.breakdown).map(([subject, details]) => (
+                                    <AccordionItem value={subject} key={subject}>
+                                        <AccordionTrigger>
+                                            <div className="flex justify-between w-full pr-4">
+                                                <span className='font-bold'>{subject}</span>
+                                                <span className="text-muted-foreground">{details.total} Questions</span>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent>
+                                            <div className="space-y-2 pl-4">
+                                            {Object.entries(details.chapters).map(([chapter, stats]) => (
+                                                <div key={chapter} className="p-2 rounded-md bg-muted/50">
+                                                    <p className='font-semibold'>{chapter}</p>
+                                                    <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1 mt-1">
+                                                        <span>Total: {stats.total}</span>
+                                                        <span className="text-green-500">Correct: {stats.correct}</span>
+                                                        <span className="text-red-500">Incorrect: {stats.incorrect}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                                </Accordion>
+                            ) : (
+                                <div className='text-center text-muted-foreground py-10'>
+                                    <p>No questions were logged on this day.</p>
+                                </div>
+                            )}
+                          </div>
+                        </ScrollArea>
+                    </DialogContent>
+                </Dialog>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-5">
