@@ -9,6 +9,9 @@ import {
   LogOut,
   Users,
   Rocket,
+  Target,
+  HelpCircle,
+  BarChart,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -42,6 +45,9 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
         ]
       : [
           { href: "/student/dashboard", icon: Home, label: "Dashboard" },
+          { href: "/student/progress", icon: Target, label: "Progress Grid" },
+          { href: "/student/questions", icon: HelpCircle, label: "Questions Log" },
+          { href: "/student/tests", icon: BarChart, label: "Tests" },
           { href: "/student/courses", icon: Book, label: "Courses" },
           { href: "/student/profile", icon: User, label: "Profile" },
         ];
