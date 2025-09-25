@@ -13,6 +13,7 @@ import {
   HelpCircle,
   BarChart,
   ChevronDown,
+  Share2,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -40,8 +41,10 @@ import {
   SidebarTrigger,
   SidebarGroup,
   SidebarGroupLabel,
+  SidebarFooter,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent } from "./ui/card";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -105,8 +108,8 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             <span className="text-xl font-bold">PrepVerse</span>
           </Link>
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarMenu>
+        <SidebarContent className="gap-4">
+          <SidebarMenu className="gap-2">
             {navItems.map((group) => (
               <SidebarGroup key={group.group}>
                 <SidebarGroupLabel className="group-[[data-state=collapsed]]:hidden">
@@ -116,13 +119,14 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
                   <SidebarMenuItem key={href}>
                     <SidebarMenuButton
                       asChild
+                      size="lg"
                       isActive={pathname === href}
                       tooltip={{
                         children: label,
                         className: "group-[[data-state=expanded]]:hidden",
                       }}
                       className={cn(
-                        "justify-start",
+                        "justify-start text-base",
                         pathname === href && "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                       )}
                     >
@@ -137,16 +141,18 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarHeader className="mt-auto border-t border-sidebar-border -mx-2">
-            <SidebarMenu>
-                <SidebarMenuItem>
-                    <SidebarMenuButton className="justify-start" onClick={logout}>
-                        <LogOut />
-                        <span className="group-[[data-state=collapsed]]:hidden">Log out</span>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-            </SidebarMenu>
-        </SidebarHeader>
+        <SidebarFooter className="mt-auto group-[[data-state=collapsed]]:hidden group-hover:block">
+           <Card className="bg-primary/10 border-primary/20 text-center">
+              <CardContent className="p-4">
+                <div className="mx-auto mb-3 h-12 w-12 flex items-center justify-center rounded-full bg-primary/20 text-primary">
+                    <Share2 className="h-6 w-6" />
+                </div>
+                <h3 className="font-semibold text-base">Share The App</h3>
+                <p className="text-muted-foreground text-xs mt-1 mb-3">Invite a friend to conquer their goals with you!</p>
+                <Button size="sm" className="w-full">Invite Now</Button>
+              </CardContent>
+            </Card>
+        </SidebarFooter>
       </Sidebar>
       <SidebarInset>
         <header className="sticky top-2 z-40 mx-2 flex h-16 items-center justify-between rounded-xl border bg-background/80 px-4 shadow-sm backdrop-blur-md md:mx-4 md:px-6">
