@@ -25,6 +25,7 @@ import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 interface TestAnalyticsData {
   subjects: Subject[];
@@ -46,6 +47,8 @@ export default function TestsPage() {
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
   const [subjectFilter, setSubjectFilter] = React.useState<string>('all');
   const [typeFilter, setTypeFilter] = React.useState<string>('all');
+  
+  const [accuracyTestId, setAccuracyTestId] = useState<string>('overall');
 
 
   const fetchData = async () => {
@@ -157,10 +160,6 @@ export default function TestsPage() {
 
     const totalTests = completedTests.length;
     const avgScore = completedTests.reduce((acc, t) => acc + (t.total_marks_obtained / t.total_marks) * 100, 0) / totalTests;
-    const totalCorrect = completedTests.reduce((acc, t) => acc + t.correct_questions, 0);
-    const totalIncorrect = completedTests.reduce((acc, t) => acc + t.incorrect_questions, 0);
-    const totalUnattempted = completedTests.reduce((acc, t) => acc + t.unattempted_questions, 0);
-    const overallAccuracy = (totalCorrect / (totalCorrect + totalIncorrect)) * 100;
     
     const scoreOverTime = [...completedTests].sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()).map(t => ({
       date: new Date(t.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -168,8 +167,26 @@ export default function TestsPage() {
       score: ((t.total_marks_obtained / t.total_marks) * 100).toFixed(2),
     }));
 
-    return { totalTests, avgScore, overallAccuracy, totalCorrect, totalIncorrect, totalUnattempted, scoreOverTime };
+    return { totalTests, avgScore, scoreOverTime };
   }, [completedTests]);
+
+  const accuracyAnalytics = useMemo(() => {
+      let relevantTests = completedTests;
+      if (accuracyTestId !== 'overall') {
+        relevantTests = completedTests.filter(t => t.id === Number(accuracyTestId));
+      }
+
+      if (relevantTests.length === 0) return { totalCorrect: 0, totalIncorrect: 0, totalUnattempted: 0, overallAccuracy: 0 };
+      
+      const totalCorrect = relevantTests.reduce((acc, t) => acc + (t.correct_questions || 0), 0);
+      const totalIncorrect = relevantTests.reduce((acc, t) => acc + (t.incorrect_questions || 0), 0);
+      const totalUnattempted = relevantTests.reduce((acc, t) => acc + (t.unattempted_questions || 0), 0);
+      const totalAttempted = totalCorrect + totalIncorrect;
+      const overallAccuracy = totalAttempted > 0 ? (totalCorrect / totalAttempted) * 100 : 0;
+      
+      return { totalCorrect, totalIncorrect, totalUnattempted, overallAccuracy };
+  }, [completedTests, accuracyTestId]);
+
 
   if (loading) {
     return (
@@ -241,7 +258,7 @@ export default function TestsPage() {
           </Card>
         )}
         
-        {completedTests.length === 0 && (
+        {completedTests.length === 0 && scheduledTests.length === 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Get Started with Test Analysis</CardTitle>
@@ -281,7 +298,7 @@ export default function TestsPage() {
                         <PieChartIcon className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{analytics.overallAccuracy.toFixed(2)}%</div>
+                        <div className="text-2xl font-bold">{accuracyAnalytics.overallAccuracy.toFixed(2)}%</div>
                     </CardContent>
                 </Card>
             </div>
@@ -314,35 +331,61 @@ export default function TestsPage() {
                   </CardContent>
               </Card>
               <Card className="lg:col-span-2">
-                  <CardHeader>
-                      <CardTitle>Question Accuracy</CardTitle>
-                      <CardDescription>Breakdown of all questions attempted.</CardDescription>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                      <div className="flex-1">
+                        <CardTitle>Question Accuracy</CardTitle>
+                        <CardDescription>Breakdown of all questions attempted.</CardDescription>
+                      </div>
+                      <Select value={accuracyTestId} onValueChange={setAccuracyTestId}>
+                          <SelectTrigger className="w-auto text-xs h-8"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                              <SelectItem value="overall">Overall</SelectItem>
+                              {completedTests.map(t => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                          </SelectContent>
+                      </Select>
                   </CardHeader>
-                  <CardContent className="h-[250px] w-full flex items-center">
-                    <ResponsiveContainer width="100%" height="100%">
+                  <CardContent className="h-[250px] w-full flex flex-col items-center justify-center">
+                    <ResponsiveContainer width="100%" height="80%">
                         <PieChart>
                             <Pie 
                                 dataKey="value"
                                 data={[
-                                  {name: 'Correct', value: analytics.totalCorrect}, 
-                                  {name: 'Incorrect', value: analytics.totalIncorrect},
-                                  {name: 'Unattempted', value: analytics.totalUnattempted}
+                                  {name: 'Correct', value: accuracyAnalytics.totalCorrect}, 
+                                  {name: 'Incorrect', value: accuracyAnalytics.totalIncorrect},
+                                  {name: 'Unattempted', value: accuracyAnalytics.totalUnattempted}
                                 ]}
                                 cx="50%"
                                 cy="50%"
-                                innerRadius="50%"
-                                outerRadius="70%"
+                                innerRadius="60%"
+                                outerRadius="80%"
                                 paddingAngle={3}
                                 stroke="hsl(var(--background))"
                                 strokeWidth={2}
                             >
-                              {[{name: 'Correct', value: analytics.totalCorrect}, {name: 'Incorrect', value: analytics.totalIncorrect}, {name: 'Unattempted', value: analytics.totalUnattempted}].map((entry, index) => (
+                              {[{name: 'Correct', value: accuracyAnalytics.totalCorrect}, {name: 'Incorrect', value: accuracyAnalytics.totalIncorrect}, {name: 'Unattempted', value: accuracyAnalytics.totalUnattempted}].map((entry, index) => (
                                   <Cell key={`cell-${index}`} fill={ACCURACY_COLORS[index % ACCURACY_COLORS.length]} />
                               ))}
                             </Pie>
                             <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
+                            <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle" className="text-2xl font-bold fill-foreground">
+                                {accuracyAnalytics.overallAccuracy.toFixed(1)}%
+                            </text>
                         </PieChart>
                     </ResponsiveContainer>
+                    <div className="flex flex-wrap justify-center gap-4 text-xs">
+                        <div className="flex items-center gap-1.5">
+                            <div className="w-2 h-2 rounded-full" style={{backgroundColor: ACCURACY_COLORS[0]}}/>
+                            <span>Correct ({accuracyAnalytics.totalCorrect})</span>
+                        </div>
+                         <div className="flex items-center gap-1.5">
+                            <div className="w-2 h-2 rounded-full" style={{backgroundColor: ACCURACY_COLORS[1]}}/>
+                            <span>Incorrect ({accuracyAnalytics.totalIncorrect})</span>
+                        </div>
+                         <div className="flex items-center gap-1.5">
+                            <div className="w-2 h-2 rounded-full" style={{backgroundColor: ACCURACY_COLORS[2]}}/>
+                            <span>Unattempted ({accuracyAnalytics.totalUnattempted})</span>
+                        </div>
+                    </div>
                   </CardContent>
               </Card>
             </div>
@@ -427,7 +470,11 @@ export default function TestsPage() {
             </div>
           </CardHeader>
           <CardContent>
-             {filteredTests.length === 0 ? (
+             {completedTests.length === 0 ? (
+                <div className="text-center text-muted-foreground py-12">
+                   <p>No completed tests yet.</p>
+                </div>
+             ) : filteredTests.length === 0 ? (
                <div className="text-center text-muted-foreground py-12">
                  <p>No test results found for the selected filters.</p>
                </div>
