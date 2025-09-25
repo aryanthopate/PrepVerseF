@@ -38,12 +38,15 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
+import { TestCategory, TestResult } from '@/app/student/tests/page';
 
 
 interface QuestionAnalyticsData {
   subjects: Subject[];
   chapters: Chapter[];
   logs: QuestionLog[];
+  categories: TestCategory[];
+  tests: TestResult[];
 }
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))'];
@@ -68,9 +71,11 @@ export default function QuestionsPage() {
 
 
   // Accuracy Filter State
-  const [accuracyFilter, setAccuracyFilter] = useState<'overall' | 'subject' | 'chapter'>('overall');
+  const [accuracyFilter, setAccuracyFilter] = useState<'overall' | 'subject' | 'chapter' | 'category'>('overall');
   const [accuracySubjectId, setAccuracySubjectId] = useState<string>('all');
   const [accuracyChapterId, setAccuracyChapterId] = useState<string>('all');
+  const [accuracyCategoryId, setAccuracyCategoryId] = useState<string>('all');
+  const [accuracyTestId, setAccuracyTestId] = useState<string>('all');
   
   const fetchData = async () => {
     if (!user) return;
@@ -202,7 +207,8 @@ export default function QuestionsPage() {
   };
 
   const accuracyAnalytics = useMemo(() => {
-    let relevantLogs = data?.logs || [];
+    let relevantLogs: QuestionLog[] = data?.logs || [];
+    let relevantTests: TestResult[] = data?.tests || [];
     let title = "Overall Accuracy";
 
     if (accuracyFilter === 'subject' && accuracySubjectId !== 'all') {
@@ -213,6 +219,29 @@ export default function QuestionsPage() {
       const chapterId = Number(accuracyChapterId);
       relevantLogs = relevantLogs.filter(log => log.chapter_id === chapterId);
       title = `Accuracy for ${chapterMap.get(chapterId)?.name}`;
+    } else if (accuracyFilter === 'category') {
+        if (accuracyCategoryId === 'all') {
+             title = "Accuracy for All Categories";
+        } else {
+            const categoryId = Number(accuracyCategoryId);
+            const category = data?.categories.find(c => c.id === categoryId);
+            title = `Accuracy for ${category?.name || 'Category'}`;
+            relevantTests = relevantTests.filter(t => t.category_id === categoryId);
+        }
+
+        if (accuracyTestId !== 'all') {
+            const testId = Number(accuracyTestId);
+            const test = data?.tests.find(t => t.id === testId);
+            title = `Accuracy for ${test?.name || 'Test'}`;
+            relevantTests = relevantTests.filter(t => t.id === testId);
+        }
+        
+        const totalCorrect = relevantTests.reduce((sum, test) => sum + (test.correct_questions || 0), 0);
+        const totalIncorrect = relevantTests.reduce((sum, test) => sum + (test.incorrect_questions || 0), 0);
+        const totalAttempted = totalCorrect + totalIncorrect;
+        const accuracyPercentage = totalAttempted > 0 ? (totalCorrect / totalAttempted) * 100 : 0;
+        
+        return { title, totalCorrect, totalIncorrect, accuracyPercentage };
     }
 
     const totalCorrect = relevantLogs.reduce((sum, log) => sum + log.correct_questions, 0);
@@ -222,7 +251,7 @@ export default function QuestionsPage() {
     
     return { title, totalCorrect, totalIncorrect, accuracyPercentage };
 
-  }, [data?.logs, accuracyFilter, accuracySubjectId, accuracyChapterId, chapterMap, subjectMap]);
+  }, [data, accuracyFilter, accuracySubjectId, accuracyChapterId, accuracyCategoryId, accuracyTestId, chapterMap, subjectMap]);
 
   const dailyStats = useMemo(() => {
     const logsForDay = data?.logs.filter(log => 
@@ -368,6 +397,7 @@ export default function QuestionsPage() {
   }
 
   const accuracyChapters = data.chapters.filter(c => String(c.subject_id) === accuracySubjectId);
+  const accuracyTests = data.tests.filter(t => String(t.category_id) === accuracyCategoryId);
 
   return (
     <DashboardLayout userRole="student">
@@ -582,23 +612,27 @@ export default function QuestionsPage() {
                     </CardContent>
                 </Card>
                  <Card className="xl:col-span-2">
-                    <CardHeader className="flex flex-row items-center justify-between">
-                      <div className="flex-1">
-                        <CardTitle>Accuracy Breakdown</CardTitle>
-                        <CardDescription>A quick look at your accuracy.</CardDescription>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Select value={accuracyFilter} onValueChange={(val) => {setAccuracyFilter(val as any); setAccuracySubjectId('all'); setAccuracyChapterId('all');}}>
+                    <CardHeader>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex-1">
+                          <CardTitle>Accuracy Breakdown</CardTitle>
+                          <CardDescription>A quick look at your accuracy.</CardDescription>
+                        </div>
+                        <Select value={accuracyFilter} onValueChange={(val) => {setAccuracyFilter(val as any); setAccuracySubjectId('all'); setAccuracyChapterId('all'); setAccuracyCategoryId('all'); setAccuracyTestId('all'); }}>
                             <SelectTrigger className="w-auto text-xs h-8"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="overall">Overall</SelectItem>
                                 <SelectItem value="subject">By Subject</SelectItem>
                                 <SelectItem value="chapter">By Chapter</SelectItem>
+                                <SelectItem value="category">By Category</SelectItem>
                             </SelectContent>
                         </Select>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="h-[250px] w-full">
                         {accuracyFilter === 'subject' && (
                             <Select value={accuracySubjectId} onValueChange={setAccuracySubjectId}>
-                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
+                                <SelectTrigger className="w-full text-xs h-8 mb-2"><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">All Subjects</SelectItem>
                                     {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
@@ -606,25 +640,40 @@ export default function QuestionsPage() {
                             </Select>
                         )}
                           {accuracyFilter === 'chapter' && (
-                            <>
+                            <div className="flex gap-2 mb-2">
                               <Select value={accuracySubjectId} onValueChange={(val) => {setAccuracySubjectId(val); setAccuracyChapterId('all');}}>
-                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
+                                <SelectTrigger className="w-full text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                 <SelectContent>
                                     {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                                 </SelectContent>
                               </Select>
                               <Select value={accuracyChapterId} onValueChange={setAccuracyChapterId} disabled={accuracySubjectId === 'all'}>
-                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Chapter" /></SelectTrigger>
+                                <SelectTrigger className="w-full text-xs h-8"><SelectValue placeholder="Select Chapter" /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">All Chapters</SelectItem>
                                     {accuracyChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                                 </SelectContent>
                               </Select>
-                            </>
+                            </div>
                         )}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="h-[250px] w-full flex flex-col justify-center">
+                        {accuracyFilter === 'category' && (
+                             <div className="flex gap-2 mb-2">
+                                <Select value={accuracyCategoryId} onValueChange={(val) => {setAccuracyCategoryId(val); setAccuracyTestId('all');}}>
+                                    <SelectTrigger className="w-full text-xs h-8"><SelectValue placeholder="Select Category" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Categories</SelectItem>
+                                        {data.categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                                <Select value={accuracyTestId} onValueChange={setAccuracyTestId} disabled={accuracyCategoryId === 'all'}>
+                                    <SelectTrigger className="w-full text-xs h-8"><SelectValue placeholder="Select Test" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Tests in Category</SelectItem>
+                                        {accuracyTests.map(t => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
                          <div className="grid grid-cols-2 items-center gap-4 w-full h-[150px]">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
@@ -898,5 +947,7 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    
 
     

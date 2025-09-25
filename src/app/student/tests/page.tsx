@@ -81,7 +81,7 @@ export default function TestsPage() {
       const [subjectsRes, chaptersRes, testsRes, categoriesRes] = await Promise.all([
         supabase.from('subjects').select('*').eq('user_id', user.id),
         supabase.from('chapters').select('*').eq('user_id', user.id),
-        supabase.from('test_results').select('*, category_id(id, name)').eq('user_id', user.id).order('test_date', { ascending: false }),
+        supabase.from('test_results').select('*, category:test_categories(id, name)').eq('user_id', user.id).order('test_date', { ascending: false }),
         supabase.from('test_categories').select('*').eq('user_id', user.id).order('name', { ascending: true })
       ]);
 
@@ -91,13 +91,9 @@ export default function TestsPage() {
       if (categoriesRes.error) throw categoriesRes.error;
       
       const testData = (testsRes.data || []).map(t => {
-        const category = t.category_id;
-        // Supabase with select('*, category_id(id, name)') returns `category_id` as an object
-        // if it exists, otherwise it might be null. Let's normalize it.
         return {
           ...t,
-          category: Array.isArray(category) ? category[0] : category,
-          category_id: (Array.isArray(category) ? category[0] : category)?.id || null
+          category_id: t.category?.id || null
         }
       });
 
@@ -257,24 +253,29 @@ export default function TestsPage() {
   const handleDeleteCategory = async (categoryToDelete: TestCategory) => {
     if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete.name}" category? This will remove it from all associated tests.`)) return;
 
-    // Optimistic update
+    // Optimistic update in the UI
     setData(prev => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        categories: prev.categories.filter(c => c.id !== categoryToDelete.id),
-        tests: prev.tests.map(t => t.category_id === categoryToDelete.id ? { ...t, category_id: null, category: null } : t),
-      };
+        if (!prev) return null;
+        return {
+            ...prev,
+            categories: prev.categories.filter(c => c.id !== categoryToDelete.id),
+            tests: prev.tests.map(t => 
+                t.category_id === categoryToDelete.id 
+                ? { ...t, category_id: null, category: null } 
+                : t
+            ),
+        };
     });
 
+    // Perform the database operation
     const { error } = await supabase.from('test_categories').delete().eq('id', categoryToDelete.id);
     
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
-        fetchData(); // Re-fetch to restore state
+        fetchData(); // Re-fetch to restore state if DB operation fails
     } else {
         toast({ title: 'Category Deleted' });
-        // The optimistic update is enough, no need to refetch.
+        // Optimistic update is sufficient on success
     }
   };
 
@@ -563,12 +564,12 @@ export default function TestsPage() {
             <CardHeader>
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
-                <DialogTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
-                      <PlusCircle className="h-4 w-4 mr-2" />
-                      Add Category
-                  </Button>
-                </DialogTrigger>
+                  <DialogTrigger asChild>
+                    <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
+                        <PlusCircle className="h-4 w-4 mr-2" />
+                        Add Category
+                    </Button>
+                  </DialogTrigger>
               </div>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
@@ -843,3 +844,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    
