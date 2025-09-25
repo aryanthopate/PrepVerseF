@@ -55,6 +55,7 @@ export default function TestsPage() {
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<TestResult | null>(null);
+  const [uniqueCategories, setUniqueCategories] = useState<string[]>([]);
   
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
@@ -82,11 +83,16 @@ export default function TestsPage() {
       if (chaptersRes.error) throw chaptersRes.error;
       if (testsRes.error) throw testsRes.error;
 
+      const testData = testsRes.data || [];
       setData({
         subjects: subjectsRes.data || [],
         chapters: chaptersRes.data || [],
-        tests: testsRes.data || [],
+        tests: testData,
       });
+
+      const categories = [...new Set(testData.map(t => t.category).filter((c): c is string => !!c))];
+      setUniqueCategories(categories);
+
     } catch (error: any) {
       console.error("Error fetching test analytics:", error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch test data.' });
@@ -130,15 +136,14 @@ export default function TestsPage() {
     return new Map(data.subjects.map(s => [s.id, s.name]));
   }, [data?.subjects]);
 
-  const { scheduledTests, completedTests, uniqueCategories } = useMemo(() => {
+  const { scheduledTests, completedTests } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     
     const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled').sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()) || [];
     const completed = data?.tests.filter(t => t.status === 'completed') || [];
-    const categories = [...new Set(data?.tests.map(t => t.category).filter((c): c is string => !!c))];
 
-    return { scheduledTests: scheduled, completedTests: completed, uniqueCategories: categories };
+    return { scheduledTests: scheduled, completedTests: completed };
   }, [data?.tests]);
 
   const filteredTests = useMemo(() => {
@@ -218,20 +223,28 @@ export default function TestsPage() {
       return { totalCorrect, totalIncorrect, totalUnattempted, overallAccuracy };
   }, [completedTests, accuracyTestId]);
 
-  const handleAddCategory = async () => {
-    if (!newCategoryName.trim()) {
+  const handleAddCategory = () => {
+    const trimmedName = newCategoryName.trim();
+    if (!trimmedName) {
         toast({ variant: 'destructive', title: 'Error', description: "Category name cannot be empty." });
         return;
     }
-    toast({ title: 'Category Ready', description: `You can now use "${newCategoryName}" when logging a new test.` });
+    if (uniqueCategories.includes(trimmedName)) {
+        toast({ variant: 'destructive', title: 'Error', description: "This category already exists." });
+        return;
+    }
+
+    setUniqueCategories(prev => [...prev, trimmedName].sort());
+    toast({ title: 'Category Ready', description: `You can now use "${trimmedName}" when logging a new test.` });
     setNewCategoryName('');
     setAddCategoryOpen(false);
-    fetchData(); 
   };
   
   const handleDeleteCategory = async (categoryToDelete: string) => {
     if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete}" category? This will remove it from all associated tests.`)) return;
 
+    setUniqueCategories(prev => prev.filter(c => c !== categoryToDelete));
+    
     const originalTests = data?.tests;
     setData(prevData => {
         if (!prevData) return null;
@@ -245,10 +258,12 @@ export default function TestsPage() {
     
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
+        // Revert UI changes on failure
+        setUniqueCategories(prev => [...prev, categoryToDelete].sort());
         setData(prevData => prevData ? ({ ...prevData, tests: originalTests || [] }) : null);
     } else {
         toast({ title: 'Category Deleted' });
-        fetchData();
+        // No full fetchData() needed, UI is already updated optimistically
     }
   };
 
@@ -351,10 +366,7 @@ export default function TestsPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(test.id);
-                          }}
+                          onClick={() => handleDelete(test.id)}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -808,5 +820,3 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
-
-    
