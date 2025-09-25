@@ -253,6 +253,7 @@ export default function TestsPage() {
   const handleDeleteCategory = async (categoryToDelete: TestCategory) => {
     if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete.name}" category? This will remove it from all associated tests.`)) return;
 
+    const originalData = data;
     // Optimistic update in the UI
     setData(prev => {
         if (!prev) return null;
@@ -267,12 +268,11 @@ export default function TestsPage() {
         };
     });
 
-    // Perform the database operation
-    const { error } = await supabase.from('test_categories').delete().eq('id', categoryToDelete.id);
+    const { error } = await supabase.rpc('delete_test_category', { p_category_id: categoryToDelete.id });
     
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
-        fetchData(); // Re-fetch to restore state if DB operation fails
+        setData(originalData); // Revert on failure
     } else {
         toast({ title: 'Category Deleted' });
         // Optimistic update is sufficient on success
@@ -559,17 +559,37 @@ export default function TestsPage() {
           </>
         )}
 
-        <Dialog onOpenChange={(isOpen) => { if (!isOpen) setAnalyzingCategory(null) }}>
+        <Dialog onOpenChange={(isOpen) => { if (!isOpen) setAnalyzingCategory(null); }}>
           <Card className="mb-6">
             <CardHeader>
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
+                <Dialog open={isAddCategoryOpen} onOpenChange={setAddCategoryOpen}>
                   <DialogTrigger asChild>
-                    <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
-                        <PlusCircle className="h-4 w-4 mr-2" />
-                        Add Category
+                    <Button variant="ghost" size="sm">
+                      <PlusCircle className="h-4 w-4 mr-2" />
+                      Add Category
                     </Button>
                   </DialogTrigger>
+                   <DialogContent>
+                      <DialogHeader>
+                          <DialogTitle>Add a New Category</DialogTitle>
+                          <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                          <Label htmlFor="new-category-name">Category Name</Label>
+                          <Input 
+                              id="new-category-name"
+                              value={newCategoryName}
+                              onChange={(e) => setNewCategoryName(e.target.value)}
+                              placeholder="e.g., JEE Advanced"
+                          />
+                      </div>
+                      <DialogFooter>
+                          <Button onClick={handleAddCategory}>Add Category</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                </Dialog>
               </div>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
@@ -588,13 +608,7 @@ export default function TestsPage() {
                 {data.categories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
             </CardContent>
           </Card>
-          <DialogContent className="max-w-2xl" onOpenChange={ (open) => {
-            if (!open) {
-                setNewCategoryName('');
-                setAnalyzingCategory(null);
-                setAddCategoryOpen(false);
-            }
-          }}>
+          <DialogContent className="max-w-2xl">
             {analyzingCategory ? (
                <>
                 <DialogHeader>
@@ -676,26 +690,7 @@ export default function TestsPage() {
                   )}
                 </ScrollArea>
                </>
-            ) : ( isAddCategoryOpen &&
-                <>
-                <DialogHeader>
-                    <DialogTitle>Add a New Category</DialogTitle>
-                    <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <Label htmlFor="new-category-name">Category Name</Label>
-                    <Input 
-                        id="new-category-name"
-                        value={newCategoryName}
-                        onChange={(e) => setNewCategoryName(e.target.value)}
-                        placeholder="e.g., JEE Advanced"
-                    />
-                </div>
-                <DialogFooter>
-                    <Button onClick={handleAddCategory}>Add Category</Button>
-                </DialogFooter>
-              </>
-            )}
+            ) : null }
           </DialogContent>
         </Dialog>
 
@@ -844,5 +839,3 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
-
-    
