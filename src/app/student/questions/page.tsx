@@ -64,6 +64,7 @@ export default function QuestionsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [accordionState, setAccordionState] = useState<string[]>([]);
   const [totalBreakdownAccordionState, setTotalBreakdownAccordionState] = useState<string[]>([]);
+  const [dailyBreakdownAccordionState, setDailyBreakdownAccordionState] = useState<string[]>([]);
   
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
@@ -446,24 +447,21 @@ export default function QuestionsPage() {
                             <DialogDescription>A complete history of all questions you've logged.</DialogDescription>
                         </DialogHeader>
                         <div className="flex justify-end -mb-4">
-                            {Object.keys(totalBreakdown).length > 0 && totalBreakdownAccordionState.length > 0 ?
+                            {Object.keys(totalBreakdown).length > 0 && (
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => setTotalBreakdownAccordionState([]) }
+                                    onClick={() =>
+                                        setTotalBreakdownAccordionState(
+                                            totalBreakdownAccordionState.length > 0
+                                                ? []
+                                                : Object.values(totalBreakdown).map(v => `total-subject-${v.id}`)
+                                        )
+                                    }
                                 >
-                                    Collapse All
+                                    {totalBreakdownAccordionState.length > 0 ? "Collapse All" : "Expand All"}
                                 </Button>
-                            : totalBreakdownAccordionState.length === 0 && Object.keys(totalBreakdown).length > 0 ?
-                                <Button 
-                                    variant="ghost" 
-                                    size="sm"
-                                    onClick={() => setTotalBreakdownAccordionState(Object.values(totalBreakdown).map(v => `total-subject-${v.id}`))}
-                                >
-                                    Expand All
-                                </Button>
-                                : null
-                            }
+                            )}
                          </div>
                         <ScrollArea className="max-h-[60vh]">
                           <div className="py-4 pr-6">
@@ -551,10 +549,27 @@ export default function QuestionsPage() {
                             <DialogTitle>Daily Breakdown: {format(selectedDate, 'PPP')}</DialogTitle>
                             <DialogDescription>A detailed summary of questions solved on this day.</DialogDescription>
                         </DialogHeader>
+                         <div className="flex justify-end -mb-4">
+                            {Object.keys(dailyStats.breakdown).length > 0 && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                        setDailyBreakdownAccordionState(
+                                            dailyBreakdownAccordionState.length > 0
+                                                ? []
+                                                : Object.keys(dailyStats.breakdown)
+                                        )
+                                    }
+                                >
+                                    {dailyBreakdownAccordionState.length > 0 ? "Collapse All" : "Expand All"}
+                                </Button>
+                            )}
+                        </div>
                         <ScrollArea className="max-h-[60vh]">
                           <div className="py-4 pr-6">
                             {Object.keys(dailyStats.breakdown).length > 0 ? (
-                                <Accordion type="multiple" defaultValue={Object.keys(dailyStats.breakdown)} className="w-full space-y-2">
+                                <Accordion type="multiple" value={dailyBreakdownAccordionState} onValueChange={setDailyBreakdownAccordionState} className="w-full space-y-2">
                                 {Object.entries(dailyStats.breakdown).map(([subject, details]) => (
                                     <AccordionItem value={subject} key={subject} className="border-b-0">
                                       <div className="p-4 rounded-lg bg-muted/30">
@@ -948,5 +963,7 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    
 
     
