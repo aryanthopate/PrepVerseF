@@ -186,7 +186,7 @@ export default function TestsPage() {
                                 <TableRow key={test.id}>
                                     <TableCell className="font-medium">{test.name}</TableCell>
                                     <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
-                                    <TableCell className="capitalize">{test.test_type.replace('_', ' ')}</TableCell>
+                                    <TableCell className="capitalize">{test.test_type.replace(/_/g, ' ')}</TableCell>
                                     <TableCell className="text-right font-semibold">{test.total_marks_obtained}/{test.total_marks}</TableCell>
                                     <TableCell className="text-right">{((test.correct_questions / (test.correct_questions + test.incorrect_questions)) * 100).toFixed(2)}%</TableCell>
                                     <TableCell>

@@ -30,8 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Checkbox } from './ui/checkbox';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from './ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
 import { Badge } from './ui/badge';
 import { Switch } from './ui/switch';
 
@@ -182,9 +181,19 @@ export function AddTestDialog({
   }, [correctQuestions, incorrectQuestions, marksForCorrect, negativeMarks]);
 
   const handleNext = () => {
-    if (!testType) {
+    if (step === 1 && !testType) {
         toast({ variant: 'destructive', title: "Please select a test type."});
         return;
+    }
+    if (step === 2 && (testType === 'subject_wise' || testType === 'chapter_wise')) {
+        if (testType === 'subject_wise' && selectedSubjects.length === 0) {
+            toast({ variant: 'destructive', title: "Please select at least one subject."});
+            return;
+        }
+        if (testType === 'chapter_wise' && selectedChapters.length === 0) {
+            toast({ variant: 'destructive', title: "Please select at least one chapter."});
+            return;
+        }
     }
     setStep(step + 1);
   };
@@ -283,7 +292,7 @@ export function AddTestDialog({
                 onClick={() => setTestType(key as TestType)}
               >
                 <CardHeader>
-                    <CardTitle className="text-lg capitalize">{key.replace('_', ' ')}</CardTitle>
+                    <CardTitle className="text-lg capitalize">{key.replace(/_/g, ' ')}</CardTitle>
                     <p className="text-sm text-muted-foreground">{testTypeDescriptions[key as TestType]}</p>
                 </CardHeader>
               </Card>
@@ -292,21 +301,11 @@ export function AddTestDialog({
         );
       
       case 2: // Enter Details
-        const showSelectors = testType === 'subject_wise' || testType === 'chapter_wise';
+        const showSubjectSelector = testType === 'subject_wise' || testType === 'chapter_wise';
+        const showChapterSelector = testType === 'chapter_wise';
+
         return (
             <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
-                {showSelectors && !existingTest && (
-                     <div className='space-y-2'>
-                        <Label>Subjects</Label>
-                        <MultiSelect options={subjects.map(s => ({ value: s.id, label: s.name }))} selected={selectedSubjects} setSelected={setSelectedSubjects} placeholder="Select subjects..." />
-                    </div>
-                )}
-                {testType === 'chapter_wise' && !existingTest && (
-                     <div className='space-y-2'>
-                        <Label>Chapters</Label>
-                        <MultiSelect options={availableChapters.map(c => ({ value: c.id, label: c.name }))} selected={selectedChapters} setSelected={setSelectedChapters} placeholder="Select chapters..." />
-                    </div>
-                )}
                 <div className="space-y-2">
                     <Label htmlFor="test-name">Test Name</Label>
                     <Input id="test-name" value={testName} onChange={(e) => setTestName(e.target.value)} placeholder="e.g., JEE Main Mock Test 1" />
@@ -336,6 +335,19 @@ export function AddTestDialog({
                         </PopoverContent>
                     </Popover>
                 </div>
+                 {showSubjectSelector && !existingTest && (
+                     <div className='space-y-2'>
+                        <Label>Subjects</Label>
+                        <MultiSelect options={subjects.map(s => ({ value: s.id, label: s.name }))} selected={selectedSubjects} setSelected={setSelectedSubjects} placeholder="Select subjects..." />
+                    </div>
+                )}
+                {showChapterSelector && !existingTest && (
+                     <div className='space-y-2'>
+                        <Label>Chapters</Label>
+                        <MultiSelect options={availableChapters.map(c => ({ value: c.id, label: c.name }))} selected={selectedChapters} setSelected={setSelectedChapters} placeholder="Select chapters..." />
+                    </div>
+                )}
+
                 {!isUpdatingScheduled && <div className="flex items-center space-x-2 pt-2">
                     <Switch id="schedule-mode" checked={isScheduled} onCheckedChange={setIsScheduled} disabled={!!existingTest}/>
                     <Label htmlFor="schedule-mode">Just schedule, add marks later</Label>
@@ -390,7 +402,7 @@ export function AddTestDialog({
   const getDialogTitle = () => {
     if (existingTest) return isUpdatingScheduled ? 'Enter Marks for Scheduled Test' : 'Edit Test Result';
     if (step === 1) return "Log a New Test Result";
-    return `Log ${testType?.replace('_', ' ')} Test`;
+    return `Log ${testType?.replace(/_/g, ' ')} Test`;
   }
   
   return (
