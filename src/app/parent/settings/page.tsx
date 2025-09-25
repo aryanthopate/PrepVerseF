@@ -95,7 +95,7 @@ export default function SettingsPage() {
                             />
                         </div>
                         <div className="flex justify-end">
-                            <Button onClick={handleEmailChange} disabled={isEmailPending || !newEmail}>
+                            <Button onClick={handleEmailChange} disabled={isEmailPending || !newEmail || authLoading}>
                                 {isEmailPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Save New Email
                             </Button>
@@ -132,7 +132,7 @@ export default function SettingsPage() {
                             />
                         </div>
                         <div className="flex justify-end">
-                            <Button onClick={handlePasswordChange} disabled={isPasswordPending || !newPassword || !confirmPassword}>
+                            <Button onClick={handlePasswordChange} disabled={isPasswordPending || !newPassword || !confirmPassword || authLoading}>
                                 {isPasswordPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Change Password
                             </Button>
