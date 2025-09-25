@@ -7,7 +7,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from '@/components/ui/skeleton';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Legend } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Legend, Text } from 'recharts';
 import { LogQuestionsDialog, QuestionLog } from '@/components/log-questions-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
 import { useToast } from '@/hooks/use-toast';
@@ -50,6 +50,11 @@ export default function QuestionsPage() {
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
   const [subjectFilter, setSubjectFilter] = React.useState<string>('all');
+
+  // Accuracy Filter State
+  const [accuracyFilter, setAccuracyFilter] = useState<'overall' | 'subject' | 'chapter'>('overall');
+  const [accuracySubjectId, setAccuracySubjectId] = useState<string>('all');
+  const [accuracyChapterId, setAccuracyChapterId] = useState<string>('all');
   
   const fetchData = async () => {
     if (!user) return;
@@ -180,14 +185,34 @@ export default function QuestionsPage() {
     return sortConfig.direction === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
   };
 
+  const accuracyAnalytics = useMemo(() => {
+    let relevantLogs = data?.logs || [];
+    let title = "Overall Accuracy";
+
+    if (accuracyFilter === 'subject' && accuracySubjectId !== 'all') {
+      const subjectId = Number(accuracySubjectId);
+      relevantLogs = relevantLogs.filter(log => chapterMap.get(log.chapter_id)?.subjectId === subjectId);
+      title = `Accuracy for ${subjectMap.get(subjectId)}`;
+    } else if (accuracyFilter === 'chapter' && accuracyChapterId !== 'all') {
+      const chapterId = Number(accuracyChapterId);
+      relevantLogs = relevantLogs.filter(log => log.chapter_id === chapterId);
+      title = `Accuracy for ${chapterMap.get(chapterId)?.name}`;
+    }
+
+    const totalCorrect = relevantLogs.reduce((sum, log) => sum + log.correct_questions, 0);
+    const totalIncorrect = relevantLogs.reduce((sum, log) => sum + log.incorrect_questions, 0);
+    const totalQuestions = totalCorrect + totalIncorrect;
+    const accuracyPercentage = totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0;
+    
+    return { title, totalCorrect, totalIncorrect, accuracyPercentage };
+
+  }, [data?.logs, accuracyFilter, accuracySubjectId, accuracyChapterId, chapterMap, subjectMap]);
+
   const analytics = useMemo(() => {
     if (!data?.logs) return null;
     const logs = data.logs;
 
     const totalQuestions = logs.reduce((sum, log) => sum + log.total_questions, 0);
-    const totalCorrect = logs.reduce((sum, log) => sum + log.correct_questions, 0);
-    const totalIncorrect = totalQuestions - totalCorrect;
-    const overallAccuracy = totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0;
     
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -232,7 +257,7 @@ export default function QuestionsPage() {
     })).sort((a,b) => b.total - a.total);
 
 
-    return { totalQuestions, totalCorrect, totalIncorrect, overallAccuracy, questionsToday, chartData, topSubjectsChartData, topChapters };
+    return { totalQuestions, questionsToday, chartData, topSubjectsChartData, topChapters };
   }, [data?.logs, chapterMap, subjectMap]);
 
 
@@ -259,6 +284,8 @@ export default function QuestionsPage() {
   if (!data) {
      return <DashboardLayout userRole="student"><p>Could not load data.</p></DashboardLayout>
   }
+
+  const accuracyChapters = data.chapters.filter(c => String(c.subject_id) === accuracySubjectId);
 
   return (
     <DashboardLayout userRole="student">
@@ -296,7 +323,7 @@ export default function QuestionsPage() {
                 </Card>
                  <Card>
                     <CardHeader><CardTitle>Overall Accuracy</CardTitle></CardHeader>
-                    <CardContent><p className="text-3xl font-bold">{analytics?.overallAccuracy.toFixed(1)}%</p></CardContent>
+                    <CardContent><p className="text-3xl font-bold">{accuracyAnalytics.accuracyPercentage.toFixed(1)}%</p></CardContent>
                 </Card>
                  <Card>
                     <CardHeader><CardTitle>Questions Solved Today</CardTitle></CardHeader>
@@ -331,29 +358,68 @@ export default function QuestionsPage() {
                  <Card className="xl:col-span-2">
                     <CardHeader>
                         <CardTitle>Accuracy Breakdown</CardTitle>
-                        <CardDescription>A quick look at your overall question accuracy.</CardDescription>
+                        <CardDescription>A quick look at your accuracy. Use the filters to drill down.</CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[250px] w-full flex items-center justify-center">
-                         <div className="grid grid-cols-2 items-center gap-4 w-full">
-                            <ResponsiveContainer width="100%" height={150}>
+                    <CardContent className="h-[250px] w-full flex flex-col justify-center">
+                         <div className="flex justify-center gap-2 mb-4">
+                            <Select value={accuracyFilter} onValueChange={(val) => {setAccuracyFilter(val as any); setAccuracySubjectId('all'); setAccuracyChapterId('all');}}>
+                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="overall">Overall</SelectItem>
+                                    <SelectItem value="subject">By Subject</SelectItem>
+                                    <SelectItem value="chapter">By Chapter</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            {accuracyFilter === 'subject' && (
+                                <Select value={accuracySubjectId} onValueChange={setAccuracySubjectId}>
+                                    <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Subjects</SelectItem>
+                                        {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                             {accuracyFilter === 'chapter' && (
+                                <>
+                                 <Select value={accuracySubjectId} onValueChange={(val) => {setAccuracySubjectId(val); setAccuracyChapterId('all');}}>
+                                    <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
+                                    <SelectContent>
+                                        {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                                    </SelectContent>
+                                 </Select>
+                                 <Select value={accuracyChapterId} onValueChange={setAccuracyChapterId} disabled={accuracySubjectId === 'all'}>
+                                    <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Chapter" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Chapters</SelectItem>
+                                        {accuracyChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                                    </SelectContent>
+                                 </Select>
+                                </>
+                            )}
+                         </div>
+                         <div className="grid grid-cols-2 items-center gap-4 w-full h-[150px]">
+                            <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
                                     <Pie 
                                         dataKey="value"
-                                        data={[{name: 'Correct', value: analytics?.totalCorrect || 0}, {name: 'Incorrect', value: analytics?.totalIncorrect || 0}]}
+                                        data={[{name: 'Correct', value: accuracyAnalytics.totalCorrect}, {name: 'Incorrect', value: accuracyAnalytics.totalIncorrect}]}
                                         cx="50%"
                                         cy="50%"
-                                        innerRadius={40}
-                                        outerRadius={60}
+                                        innerRadius="60%"
+                                        outerRadius="80%"
                                         paddingAngle={5}
                                         fill="#8884d8"
                                         stroke="hsl(var(--background))"
                                         strokeWidth={3}
                                     >
-                                    {[{name: 'Correct', value: analytics?.totalCorrect}, {name: 'Incorrect', value: analytics?.totalIncorrect}].map((entry, index) => (
+                                    {[{name: 'Correct', value: accuracyAnalytics.totalCorrect}, {name: 'Incorrect', value: accuracyAnalytics.totalIncorrect}].map((entry, index) => (
                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                     ))}
                                     </Pie>
                                     <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
+                                    <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle" className="text-2xl font-bold fill-foreground">
+                                        {accuracyAnalytics.accuracyPercentage.toFixed(1)}%
+                                    </text>
                                 </PieChart>
                             </ResponsiveContainer>
                             <div className="flex flex-col gap-2 text-sm">
@@ -361,14 +427,14 @@ export default function QuestionsPage() {
                                     <div className="w-3 h-3 rounded-full" style={{backgroundColor: COLORS[0]}}></div>
                                     <div>
                                         <p className="font-semibold">Correct</p>
-                                        <p className="text-muted-foreground">{analytics?.totalCorrect.toLocaleString()}</p>
+                                        <p className="text-muted-foreground">{accuracyAnalytics.totalCorrect.toLocaleString()}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <div className="w-3 h-3 rounded-full" style={{backgroundColor: COLORS[1]}}></div>
                                     <div>
                                         <p className="font-semibold">Incorrect</p>
-                                        <p className="text-muted-foreground">{analytics?.totalIncorrect.toLocaleString()}</p>
+                                        <p className="text-muted-foreground">{accuracyAnalytics.totalIncorrect.toLocaleString()}</p>
                                     </div>
                                 </div>
                             </div>
@@ -382,7 +448,7 @@ export default function QuestionsPage() {
                     </CardHeader>
                     <CardContent className="h-[300px] w-full">
                        <ResponsiveContainer>
-                        <BarChart data={analytics?.topSubjectsChartData} layout="vertical" margin={{ left: 20, right: 20 }}>
+                        <BarChart data={analytics?.topSubjectsChartData} layout="vertical" margin={{ left: 20, right: 20 }} barSize={20}>
                           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                           <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
                           <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} width={80} tickLine={false} axisLine={false}/>
