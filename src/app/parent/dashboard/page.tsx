@@ -26,6 +26,14 @@ import { ProgressGrid } from '@/components/progress-grid';
 import { supabase } from '@/lib/supabase-client';
 import { useProgressData } from '@/hooks/use-progress-data';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 interface LinkedStudent {
   id: string;
@@ -40,21 +48,27 @@ export default function ParentDashboard() {
   
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudent[]>([]);
   const [activeStudent, setActiveStudent] = useState<LinkedStudent | null>(null);
+  const [isFetchingStudents, setIsFetchingStudents] = useState(true);
 
-  useEffect(() => {
-    const fetchLinkedStudents = async () => {
+  const fetchLinkedStudents = async () => {
       if (!user) return;
+      setIsFetchingStudents(true);
       const { data, error } = await supabase.rpc('get_linked_students', { p_parent_id: user.id });
       if (error) {
         console.error("Error fetching linked students:", error);
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch linked students.'})
       } else {
-        setLinkedStudents(data);
-        if (data.length > 0) {
+        setLinkedStudents(data || []);
+        if (data && data.length > 0 && !activeStudent) {
           setActiveStudent(data[0]);
         }
       }
+      setIsFetchingStudents(false);
     };
+
+  useEffect(() => {
     fetchLinkedStudents();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
   
   const { data: studentProgressData, loading, setData } = useProgressData(activeStudent?.id);
@@ -71,13 +85,7 @@ export default function ParentDashboard() {
     
     try {
       await linkStudent(studentKey);
-      // Refetch linked students after adding
-      const { data, error } = await supabase.rpc('get_linked_students', { p_parent_id: user!.id });
-      if (error) throw error;
-
-      setLinkedStudents(data);
-      const newStudent = data.find((s: LinkedStudent) => !linkedStudents.some(ls => ls.id === s.id));
-      if (newStudent) setActiveStudent(newStudent);
+      await fetchLinkedStudents(); // Refetch students to update the list
 
       toast({
         title: 'Student Linked',
@@ -107,47 +115,53 @@ export default function ParentDashboard() {
               </CardDescription>
             </div>
              <div className='flex items-center gap-2'>
-              {linkedStudents.length > 1 && (
-                <Select onValueChange={(studentId) => setActiveStudent(linkedStudents.find(s => s.id === studentId) || null)} value={activeStudent?.id}>
-                  <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Select Student" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {linkedStudents.map(student => (
-                      <SelectItem key={student.id} value={student.id}>{student.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {isFetchingStudents ? (
+                <Skeleton className="h-10 w-[250px]" />
+              ) : (
+                <>
+                  {linkedStudents.length > 1 && activeStudent && (
+                    <Select onValueChange={(studentId) => setActiveStudent(linkedStudents.find(s => s.id === studentId) || null)} value={activeStudent?.id}>
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Select Student" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {linkedStudents.map(student => (
+                          <SelectItem key={student.id} value={student.id}>{student.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button>Add Student</Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px]">
+                      <DialogHeader>
+                        <DialogTitle>Add Student</DialogTitle>
+                        <DialogDescription>
+                          Enter the secret key provided by the student to link their account.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-4 items-center gap-4">
+                          <Label htmlFor="student-key" className="text-right">
+                            Student Key
+                          </Label>
+                          <Input
+                            id="student-key"
+                            value={studentKey}
+                            onChange={(e) => setStudentKey(e.target.value)}
+                            className="col-span-3"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                          <Button type="submit" onClick={handleAddStudent}>Link Account</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </>
               )}
-              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button>Add Student</Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
-                  <DialogHeader>
-                    <DialogTitle>Add Student</DialogTitle>
-                    <DialogDescription>
-                      Enter the secret key provided by the student to link their account.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                      <Label htmlFor="student-key" className="text-right">
-                        Student Key
-                      </Label>
-                      <Input
-                        id="student-key"
-                        value={studentKey}
-                        onChange={(e) => setStudentKey(e.target.value)}
-                        className="col-span-3"
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                      <Button type="submit" onClick={handleAddStudent}>Link Account</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
             </div>
           </CardHeader>
         </Card>
@@ -163,7 +177,7 @@ export default function ParentDashboard() {
           <ProgressGrid initialData={studentProgressData} onDataChange={setData} isReadOnly={true} />
         )}
 
-        {!loading && !activeStudent && (
+        {!loading && !activeStudent && !isFetchingStudents && (
           <Card>
             <CardContent className="pt-6 text-center text-muted-foreground">
               <p>Please add a student to view their progress.</p>
@@ -183,17 +197,3 @@ export default function ParentDashboard() {
     </DashboardLayout>
   );
 }
-
-// Need to also add a get_linked_students function to supabase
-/*
-CREATE OR REPLACE FUNCTION get_linked_students(p_parent_id UUID)
-RETURNS TABLE(id UUID, name TEXT) AS $$
-BEGIN
-    RETURN QUERY
-    SELECT p.id, p.name
-    FROM profiles p
-    JOIN student_parent_links spl ON p.id = spl.student_id
-    WHERE spl.parent_id = p_parent_id;
-END;
-$$ LANGUAGE plpgsql;
-*/
