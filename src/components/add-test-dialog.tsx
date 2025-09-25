@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ArrowRight, Calendar as CalendarIcon, Check, ChevronsUpDown } from 'lucide-react';
+import { Loader2, ArrowRight, Calendar as CalendarIcon, Check, ChevronsUpDown, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
@@ -39,6 +39,7 @@ export interface TestResult {
     id: number;
     user_id: string;
     name: string;
+    category?: string | null;
     test_date: string;
     test_type: 'full_syllabus' | 'partial_syllabus' | 'subject_wise' | 'chapter_wise';
     subjects?: number[];
@@ -61,6 +62,7 @@ interface AddTestDialogProps {
     setIsOpen: (isOpen: boolean) => void;
     existingTest: TestResult | null;
     setEditingTest: (test: TestResult | null) => void;
+    allTests: TestResult[];
 }
 
 type TestType = 'full_syllabus' | 'partial_syllabus' | 'subject_wise' | 'chapter_wise';
@@ -79,7 +81,8 @@ export function AddTestDialog({
     isOpen,
     setIsOpen,
     existingTest,
-    setEditingTest
+    setEditingTest,
+    allTests
 }: AddTestDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -88,6 +91,7 @@ export function AddTestDialog({
   const [step, setStep] = useState(1);
   const [testType, setTestType] = useState<TestType | null>(null);
   const [testName, setTestName] = useState('');
+  const [category, setCategory] = useState('');
   const [testDate, setTestDate] = useState<Date | undefined>(new Date());
   
   const [selectedSubjects, setSelectedSubjects] = useState<number[]>([]);
@@ -106,11 +110,18 @@ export function AddTestDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [isScheduled, setIsScheduled] = useState(false);
   const [isUpdatingScheduled, setIsUpdatingScheduled] = useState(false);
+  
+  const existingCategories = useMemo(() => {
+      if (!allTests) return [];
+      const categories = allTests.map(t => t.category).filter(Boolean);
+      return [...new Set(categories)];
+  }, [allTests]);
 
   const resetState = () => {
     setStep(1);
     setTestType(null);
     setTestName('');
+    setCategory('');
     setTestDate(new Date());
     setSelectedSubjects([]);
     setSelectedChapters([]);
@@ -131,6 +142,7 @@ export function AddTestDialog({
         setIsUpdatingScheduled(existingTest.status === 'scheduled');
         setTestType(existingTest.test_type);
         setTestName(existingTest.name);
+        setCategory(existingTest.category || '');
         setTestDate(new Date(existingTest.test_date));
         setSelectedSubjects(existingTest.subjects || []);
         setSelectedChapters(existingTest.chapters || []);
@@ -245,6 +257,7 @@ export function AddTestDialog({
     if (isScheduled && !isUpdatingScheduled) {
         testData = {
             name: testName,
+            category: category || null,
             test_date: testDate.toISOString(),
             test_type: testType,
             subjects: selectedSubjects,
@@ -271,6 +284,7 @@ export function AddTestDialog({
 
         testData = {
             name: testName,
+            category: category || null,
             test_date: testDate.toISOString(),
             test_type: testType,
             subjects: selectedSubjects,
@@ -335,9 +349,15 @@ export function AddTestDialog({
 
         return (
             <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
-                <div className="space-y-2">
-                    <Label htmlFor="test-name">Test Name</Label>
-                    <Input id="test-name" value={testName} onChange={(e) => setTestName(e.target.value)} placeholder="e.g., JEE Main Mock Test 1" />
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2 col-span-2 sm:col-span-1">
+                        <Label htmlFor="test-name">Test Name</Label>
+                        <Input id="test-name" value={testName} onChange={(e) => setTestName(e.target.value)} placeholder="e.g., JEE Main Mock Test 1" />
+                    </div>
+                     <div className="space-y-2 col-span-2 sm:col-span-1">
+                        <Label htmlFor="test-category">Category (Optional)</Label>
+                        <CategoryCombobox existingCategories={existingCategories as string[]} value={category} setValue={setCategory} />
+                    </div>
                 </div>
                 <div className="space-y-2">
                     <Label>Test Date</Label>
@@ -404,7 +424,7 @@ export function AddTestDialog({
                         <CardHeader>
                             <CardTitle className='text-lg'>Performance</CardTitle>
                         </CardHeader>
-                        <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <div className="space-y-2">
                                 <Label htmlFor="total-q">Total Questions</Label>
                                 <Input id="total-q" value={totalQuestions} onChange={(e) => handleNumberChange(setTotalQuestions, e.target.value)} />
@@ -523,7 +543,9 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  onSelect={() => handleSelect(option.value)}
+                  onSelect={() => {
+                    handleSelect(option.value);
+                  }}
                   value={option.label}
                 >
                   <Check
@@ -541,4 +563,82 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
       </PopoverContent>
     </Popover>
   );
+}
+
+function CategoryCombobox({
+    existingCategories,
+    value,
+    setValue
+}: {
+    existingCategories: string[];
+    value: string;
+    setValue: (value: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false)
+  const [inputValue, setInputValue] = React.useState(value)
+ 
+  useEffect(() => {
+    setInputValue(value)
+  }, [value])
+
+  const handleSelect = (currentValue: string) => {
+    const newValue = currentValue === inputValue ? "" : currentValue
+    setValue(newValue)
+    setInputValue(newValue)
+    setOpen(false)
+  }
+
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const val = event.target.value;
+    setInputValue(val);
+    setValue(val);
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <div className="relative">
+          <Input
+            value={inputValue}
+            onChange={handleInputChange}
+            placeholder="e.g. JEE Mains"
+            className="pr-8"
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+            onClick={() => setOpen(!open)}
+          >
+            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </div>
+      </PopoverTrigger>
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+        <Command>
+          <CommandInput placeholder="Search or create category..." />
+          <CommandList>
+            <CommandEmpty>No category found. Type to create one.</CommandEmpty>
+            <CommandGroup>
+              {existingCategories.map((category) => (
+                <CommandItem
+                  key={category}
+                  value={category}
+                  onSelect={handleSelect}
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      value === category ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  {category}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
 }

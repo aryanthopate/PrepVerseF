@@ -245,6 +245,7 @@ export default function TestsPage() {
               setIsOpen={setIsDialogOpen}
               existingTest={editingTest}
               setEditingTest={setEditingTest}
+              allTests={data.tests}
             />
           </CardHeader>
         </Card>
@@ -554,6 +555,7 @@ export default function TestsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Test Name</TableHead>
+                                <TableHead>Category</TableHead>
                                 <TableHead>Date</TableHead>
                                 <TableHead>Type</TableHead>
                                 <TableHead>Subjects</TableHead>
@@ -566,6 +568,7 @@ export default function TestsPage() {
                             {filteredTests.map(test => (
                                 <TableRow key={test.id}>
                                     <TableCell className="font-medium">{test.name}</TableCell>
+                                    <TableCell>{test.category || '-'}</TableCell>
                                     <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
                                     <TableCell className="capitalize">{test.test_type.replace(/_/g, ' ')}</TableCell>
                                     <TableCell>
