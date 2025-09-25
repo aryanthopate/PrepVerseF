@@ -18,7 +18,6 @@ import { useToast } from '@/hooks/use-toast';
 import { ProgressData } from '@/hooks/use-progress-data';
 import { X, Loader2 } from 'lucide-react';
 import { Badge } from './ui/badge';
-import { generateChaptersAction } from '@/app/actions/generate-chapters';
 
 const popularExams = ["JEE", "NEET", "UPSC", "GATE", "CAT"];
 const defaultModules = ["Notes", "Short Notes", "Questions", "Revision"];
@@ -107,36 +106,6 @@ export function ExamSetupDialog({ onSetupComplete }: ExamSetupDialogProps) {
                 p_modules: defaultModules
             });
 
-            // AI Chapter Generation
-            toast({ title: "Generating Chapters with AI...", description: "This may take a moment." });
-            const aiChapters = await generateChaptersAction({ examName, subjects: finalSubjects });
-
-            // Fetch newly created subject IDs
-            const { data: subjectData, error: subjectError } = await supabase
-                .from('subjects')
-                .select('id, name')
-                .eq('user_id', user.id)
-                .in('name', finalSubjects);
-
-            if (subjectError) throw subjectError;
-
-            const chapterInsertPayload = aiChapters.subjects.flatMap(subjectWithChapters => {
-                const dbSubject = subjectData.find(s => s.name === subjectWithChapters.subject);
-                if (!dbSubject) return [];
-                return subjectWithChapters.chapters.map(chapter => ({
-                    user_id: user.id,
-                    subject_id: dbSubject.id,
-                    name: chapter.chapterName
-                }));
-            });
-            
-            if (chapterInsertPayload.length > 0) {
-                const { error: chapterError } = await supabase.from('chapters').insert(chapterInsertPayload);
-                if (chapterError) {
-                    console.warn("AI chapter insertion had some issues (some may exist already):", chapterError);
-                }
-            }
-            
             // After setup, fetch the initial data
             const { data: progressData, error: rpcError } = await supabase.rpc('get_user_progress', { p_user_id: user.id });
             if (rpcError) throw rpcError;
