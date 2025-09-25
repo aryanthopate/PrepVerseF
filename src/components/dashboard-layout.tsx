@@ -12,19 +12,34 @@ import {
   Target,
   HelpCircle,
   BarChart,
+  ChevronDown,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarProvider,
+  SidebarInset,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -32,8 +47,7 @@ interface DashboardLayoutProps {
 }
 
 export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
-  const [isSidebarOpen, setIsSidebarOpen] = React.useState(true);
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const pathname = usePathname();
 
   const navItems =
@@ -53,85 +67,70 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
         ];
 
   return (
-    <TooltipProvider>
-      <div className="flex min-h-screen w-full flex-col bg-muted/40">
-        <aside
-          className={cn(
-            "fixed inset-y-0 left-0 z-10 flex-col border-r bg-background transition-all duration-300 ease-in-out",
-            isSidebarOpen ? "w-64" : "w-16"
-          )}
-        >
-          <div className="flex h-full max-h-screen flex-col gap-2">
-            <div className="flex h-16 items-center border-b px-6">
-              <Link
-                href="/"
-                className="flex items-center gap-2 font-semibold"
+    <SidebarProvider>
+      <Sidebar variant="floating" collapsible="icon">
+        <SidebarHeader>
+          <Link href="/" className="flex items-center gap-2 font-semibold text-lg group-[[data-state=collapsed]]:hidden">
+            <Rocket className="h-6 w-6 text-primary" />
+            <span>PrepVerse</span>
+          </Link>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarMenu>
+            {navItems.map(({ href, icon: Icon, label }) => (
+              <SidebarMenuItem key={href}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === href}
+                  tooltip={{
+                    children: label,
+                    className: "group-[[data-state=expanded]]:hidden",
+                  }}
+                >
+                  <Link href={href}>
+                    <Icon />
+                    <span className="group-[[data-state=collapsed]]:hidden">{label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarContent>
+      </Sidebar>
+      <SidebarInset>
+        <header className="sticky top-2 z-40 mx-2 flex h-14 items-center justify-between rounded-xl border bg-background/80 px-4 shadow-sm backdrop-blur-md md:mx-0 md:justify-end md:px-6">
+          <SidebarTrigger className="md:hidden" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="flex items-center gap-2 rounded-full p-2 focus-visible:ring-0"
               >
-                <Rocket className="h-6 w-6" />
-                {isSidebarOpen && <span>PrepVerse</span>}
-              </Link>
-            </div>
-            <nav className="flex-1 grid items-start px-4 text-sm font-medium">
-              {navItems.map(({ href, icon: Icon, label }) => (
-                <Tooltip key={href}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={href}
-                      className={cn(
-                        "flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary",
-                        pathname === href && "bg-muted text-primary"
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {isSidebarOpen && label}
-                    </Link>
-                  </TooltipTrigger>
-                  {!isSidebarOpen && (
-                    <TooltipContent side="right">{label}</TooltipContent>
-                  )}
-                </Tooltip>
-              ))}
-            </nav>
-            <div className="mt-auto p-4">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size={isSidebarOpen ? "default" : "icon"}
-                    className="w-full justify-start"
-                    onClick={logout}
-                  >
-                    <LogOut className="h-4 w-4" />
-                    {isSidebarOpen && <span className="ml-3">Logout</span>}
-                  </Button>
-                </TooltipTrigger>
-                {!isSidebarOpen && (
-                  <TooltipContent side="right">Logout</TooltipContent>
-                )}
-              </Tooltip>
-            </div>
-          </div>
-        </aside>
-        <div
-          className={cn(
-            "flex flex-col flex-1 transition-all duration-300 ease-in-out",
-            isSidebarOpen ? "pl-64" : "pl-16"
-          )}
-        >
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            >
-              <PanelLeft className="h-4 w-4" />
-              <span className="sr-only">Toggle Menu</span>
-            </Button>
-          </header>
-          <main className="flex-1 p-4 sm:px-6 sm:py-0">{children}</main>
-        </div>
-      </div>
-    </TooltipProvider>
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={user?.photoURL || undefined} alt={user?.name || "User"} />
+                  <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
+                </Avatar>
+                <span className="hidden font-medium md:inline-block">{user?.name}</span>
+                <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline-block" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href={userRole === "student" ? "/student/profile" : "/parent/profile"}>Profile</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled>Settings</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={logout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+        <main className="flex-1 p-4 sm:px-6 sm:py-4">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
