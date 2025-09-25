@@ -268,7 +268,7 @@ export default function TestsPage() {
         };
     });
 
-    const { error } = await supabase.rpc('delete_test_category', { p_category_id: categoryToDelete.id });
+    const { error } = await supabase.from('test_categories').delete().eq('id', categoryToDelete.id);
     
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
