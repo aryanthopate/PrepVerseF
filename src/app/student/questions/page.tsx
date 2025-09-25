@@ -582,47 +582,49 @@ export default function QuestionsPage() {
                     </CardContent>
                 </Card>
                  <Card className="xl:col-span-2">
-                    <CardHeader>
+                    <CardHeader className="flex flex-row items-start justify-between">
+                      <div>
                         <CardTitle>Accuracy Breakdown</CardTitle>
-                        <CardDescription>A quick look at your accuracy. Use the filters to drill down.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="h-[250px] w-full flex flex-col justify-center">
-                         <div className="flex justify-center gap-2 mb-4">
-                            <Select value={accuracyFilter} onValueChange={(val) => {setAccuracyFilter(val as any); setAccuracySubjectId('all'); setAccuracyChapterId('all');}}>
-                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue /></SelectTrigger>
+                        <CardDescription>A quick look at your accuracy.</CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Select value={accuracyFilter} onValueChange={(val) => {setAccuracyFilter(val as any); setAccuracySubjectId('all'); setAccuracyChapterId('all');}}>
+                            <SelectTrigger className="w-auto text-xs h-8"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="overall">Overall</SelectItem>
+                                <SelectItem value="subject">By Subject</SelectItem>
+                                <SelectItem value="chapter">By Chapter</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        {accuracyFilter === 'subject' && (
+                            <Select value={accuracySubjectId} onValueChange={setAccuracySubjectId}>
+                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="overall">Overall</SelectItem>
-                                    <SelectItem value="subject">By Subject</SelectItem>
-                                    <SelectItem value="chapter">By Chapter</SelectItem>
+                                    <SelectItem value="all">All Subjects</SelectItem>
+                                    {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                            {accuracyFilter === 'subject' && (
-                                <Select value={accuracySubjectId} onValueChange={setAccuracySubjectId}>
-                                    <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Subjects</SelectItem>
-                                        {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                             {accuracyFilter === 'chapter' && (
-                                <>
-                                 <Select value={accuracySubjectId} onValueChange={(val) => {setAccuracySubjectId(val); setAccuracyChapterId('all');}}>
-                                    <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
-                                    <SelectContent>
-                                        {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
-                                    </SelectContent>
-                                 </Select>
-                                 <Select value={accuracyChapterId} onValueChange={setAccuracyChapterId} disabled={accuracySubjectId === 'all'}>
-                                    <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Chapter" /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Chapters</SelectItem>
-                                        {accuracyChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                                    </SelectContent>
-                                 </Select>
-                                </>
-                            )}
-                         </div>
+                        )}
+                          {accuracyFilter === 'chapter' && (
+                            <>
+                              <Select value={accuracySubjectId} onValueChange={(val) => {setAccuracySubjectId(val); setAccuracyChapterId('all');}}>
+                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
+                                <SelectContent>
+                                    {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                              <Select value={accuracyChapterId} onValueChange={setAccuracyChapterId} disabled={accuracySubjectId === 'all'}>
+                                <SelectTrigger className="w-auto text-xs h-8"><SelectValue placeholder="Select Chapter" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Chapters</SelectItem>
+                                    {accuracyChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="h-[250px] w-full flex flex-col justify-center">
                          <div className="grid grid-cols-2 items-center gap-4 w-full h-[150px]">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
