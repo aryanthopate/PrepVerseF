@@ -349,7 +349,10 @@ export default function TestsPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={() => handleDelete(test.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(test.id);
+                          }}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -810,3 +813,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    

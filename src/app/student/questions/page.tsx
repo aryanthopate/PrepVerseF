@@ -92,7 +92,9 @@ export default function QuestionsPage() {
   };
 
   useEffect(() => {
-    fetchData();
+    if (user) {
+      fetchData();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -946,3 +948,5 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    

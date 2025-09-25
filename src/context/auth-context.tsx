@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
@@ -117,13 +118,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     setLoading(true);
     const { error } = await supabase.auth.signOut();
-    if (!error) {
-      setUser(null);
-      router.push('/login');
-    } else {
+    setUser(null);
+    setLoading(false);
+    if (error) {
       console.error("Logout failed:", error);
     }
-    setLoading(false);
+    router.push('/login');
   };
 
   const linkStudent = async (secretKey: string) => {
@@ -182,3 +182,5 @@ export const useAuth = () => {
   }
   return context;
 };
+
+    
