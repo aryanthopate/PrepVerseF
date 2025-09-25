@@ -1,8 +1,8 @@
-import { genkit } from 'genkit';
-import { googleAI } from '@genkit-ai/googleai';
-import { configureGenkit } from 'genkit';
+'use server';
+import {genkit, type GenkitErrorCode} from 'genkit';
+import {googleAI} from '@genkit-ai/googleai';
 
-configureGenkit({
+export const ai = genkit({
   plugins: [
     googleAI({
       apiVersion: 'v1beta',
@@ -11,5 +11,3 @@ configureGenkit({
   logLevel: 'debug',
   enableTracingAndMetrics: true,
 });
-
-export { genkit as ai };
