@@ -12,7 +12,7 @@ import {
   Target,
   HelpCircle,
   BarChart,
-  ChevronDown,
+  ClipboardList,
   Share2,
 } from "lucide-react";
 import Link from "next/link";
@@ -83,7 +83,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
         { href: "/student/progress", icon: Target, label: "Progress Grid" },
         { href: "/student/questions", icon: HelpCircle, label: "Questions Log" },
         { href: "/student/tests", icon: BarChart, label: "Tests" },
-        { href: "/student/courses", icon: Book, label: "Courses" },
+        { href: "/student/syllabus-log", icon: ClipboardList, label: "Syllabus Log" },
       ],
     },
     {
