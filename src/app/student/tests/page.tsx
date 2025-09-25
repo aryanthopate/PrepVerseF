@@ -1,12 +1,11 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase-client';
 import { useAuth } from '@/context/auth-context';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -76,7 +75,7 @@ export default function TestsPage() {
       const [subjectsRes, chaptersRes, testsRes] = await Promise.all([
         supabase.from('subjects').select('*').eq('user_id', user.id),
         supabase.from('chapters').select('*').eq('user_id', user.id),
-        supabase.from('test_results').select('*').eq('user_id', user.id).order('test_date', { ascending: false })
+        supabase.from('test_results').select('*, category').eq('user_id', user.id).order('test_date', { ascending: false })
       ]);
 
       if (subjectsRes.error) throw subjectsRes.error;
@@ -137,7 +136,7 @@ export default function TestsPage() {
     
     const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled').sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()) || [];
     const completed = data?.tests.filter(t => t.status === 'completed') || [];
-    const categories = [...new Set(completed.map(t => t.category).filter((c): c is string => !!c))];
+    const categories = [...new Set(data?.tests.map(t => t.category).filter((c): c is string => !!c))];
 
     return { scheduledTests: scheduled, completedTests: completed, uniqueCategories: categories };
   }, [data?.tests]);
@@ -330,9 +329,9 @@ export default function TestsPage() {
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
-                     <div 
+                    <CardContent 
                       className="flex-grow cursor-pointer p-6"
-                       onClick={() => handleUpdateScheduledTest(test)}
+                      onClick={() => handleUpdateScheduledTest(test)}
                     >
                       <div className='flex flex-row items-start justify-between'>
                         <div>
@@ -346,8 +345,8 @@ export default function TestsPage() {
                         <span>Ready to Enter Marks</span>
                         <ArrowRight className="h-4 w-4" />
                       </div>
-                    </div>
-                    <div className="p-2 border-t flex justify-end">
+                    </CardContent>
+                    <CardFooter className="p-2 border-t flex justify-end">
                        <Button 
                           variant="ghost" 
                           size="icon" 
@@ -360,7 +359,7 @@ export default function TestsPage() {
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
                         </Button>
-                    </div>
+                    </CardFooter>
                   </Card>
                 ))}
               </div>
@@ -809,3 +808,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    
