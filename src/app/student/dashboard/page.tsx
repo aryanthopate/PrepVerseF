@@ -8,30 +8,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
-
-const data = [
-  { name: "Math", score: 86 },
-  { name: "Science", score: 92 },
-  { name: "History", score: 78 },
-  { name: "English", score: 88 },
-  { name: "Art", score: 95 },
-];
+import { ProgressGrid } from "@/components/progress-grid";
 
 export default function StudentDashboard() {
   const { user } = useAuth();
 
   return (
     <DashboardLayout userRole="student">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4">
         <Card>
           <CardHeader>
             <CardTitle>Welcome, {user?.name}!</CardTitle>
@@ -40,25 +24,9 @@ export default function StudentDashboard() {
             </CardDescription>
           </CardHeader>
         </Card>
-      </div>
-      <div className="mt-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Scores</CardTitle>
-            <CardDescription>Your scores across different subjects.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="score" fill="hsl(var(--primary))" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+
+        <ProgressGrid />
+        
       </div>
     </DashboardLayout>
   );

@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogClose,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,12 +22,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ProgressGrid } from '@/components/progress-grid';
+
+// Mock data: in a real app, you'd fetch this based on the linked student
+const linkedStudent = {
+  id: 'some-student-id',
+  name: 'John Doe',
+};
 
 export default function ParentDashboard() {
   const { user, linkStudent } = useAuth();
   const [studentKey, setStudentKey] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { toast } = useToast();
+
+  // For now, we'll assume a student is linked to show the grid.
+  const [student, setStudent] = useState(linkedStudent); 
 
   const handleAddStudent = async () => {
     if (studentKey.trim() === '') {
@@ -47,7 +56,10 @@ export default function ParentDashboard() {
         description: 'You can now view their analytics.',
       });
       setStudentKey('');
-      setIsDialogOpen(false); 
+      setIsDialogOpen(false);
+      // In a real app, you would refetch student data here
+      // For demo, we'll just use the mock data.
+      setStudent(linkedStudent);
     } catch (error: any) {
       console.error("Failed to link student:", error);
       toast({
@@ -66,7 +78,7 @@ export default function ParentDashboard() {
             <div>
               <CardTitle>Welcome, {user?.name}!</CardTitle>
               <CardDescription>
-                Link a student account to view their analytics.
+                {student ? `Viewing progress for ${student.name}.` : "Link a student account to view their analytics."}
               </CardDescription>
             </div>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -99,12 +111,20 @@ export default function ParentDashboard() {
               </DialogContent>
             </Dialog>
           </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Once a student is linked, their analytics will appear here.
-            </p>
-          </CardContent>
         </Card>
+
+        {student ? (
+          <ProgressGrid isReadOnly={true} />
+        ) : (
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-sm text-muted-foreground">
+                Once a student is linked, their progress grid will appear here.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
       </div>
     </DashboardLayout>
   );
