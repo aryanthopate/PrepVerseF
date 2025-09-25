@@ -8,7 +8,6 @@
 import { ai } from '@/ai/genkit';
 import { GenerateChaptersInputSchema, GenerateChaptersOutputSchema, type GenerateChaptersInput, type GenerateChaptersOutput } from './types';
 
-
 const generateChaptersFlow = ai.defineFlow(
   {
     name: 'generateChaptersFlow',
