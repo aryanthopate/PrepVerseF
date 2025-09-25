@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase-client';
@@ -15,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Edit, Trash, ArrowRight, Calendar as CalendarIcon, X as XIcon, PieChartIcon, Target, FileText } from 'lucide-react';
+import { Edit, Trash, ArrowRight, Calendar as CalendarIcon, X as XIcon, PieChartIcon, Target, FileText, PlusCircle } from 'lucide-react';
 import { AddTestDialog, TestResult } from '@/components/add-test-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -26,8 +27,10 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 interface TestAnalyticsData {
   subjects: Subject[];
@@ -59,7 +62,8 @@ export default function TestsPage() {
   const [categoryFilter, setCategoryFilter] = React.useState<string>('all');
   
   const [accuracyTestId, setAccuracyTestId] = useState<string>('overall');
-
+  const [isAddCategoryOpen, setAddCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
 
   const fetchData = async () => {
     if (!user) return;
@@ -211,6 +215,44 @@ export default function TestsPage() {
       return { totalCorrect, totalIncorrect, totalUnattempted, overallAccuracy };
   }, [completedTests, accuracyTestId]);
 
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+        toast({ variant: 'destructive', title: 'Error', description: "Category name cannot be empty." });
+        return;
+    }
+    // This function doesn't actually add to DB, as categories are free text.
+    // It's here for future extensibility if we create a categories table.
+    // For now, it just closes the dialog. A user "adds" a category by using it in a test.
+    toast({ title: 'Category Ready', description: `You can now use "${newCategoryName}" when logging a new test.` });
+    setNewCategoryName('');
+    setAddCategoryOpen(false);
+    fetchData(); // Refetch to get the latest categories if any were added via test logs
+  };
+  
+  const handleDeleteCategory = async (categoryToDelete: string) => {
+    if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete}" category? This will remove it from all associated tests.`)) return;
+
+    // Optimistic update
+    const originalTests = data?.tests;
+    setData(prevData => {
+        if (!prevData) return null;
+        return {
+            ...prevData,
+            tests: prevData.tests.map(t => t.category === categoryToDelete ? { ...t, category: null } : t),
+        }
+    });
+
+    const { error } = await supabase.from('test_results').update({ category: null }).eq('user_id', user.id).eq('category', categoryToDelete);
+    
+    if (error) {
+        toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
+        setData(prevData => prevData ? ({ ...prevData, tests: originalTests || [] }) : null); // Revert
+    } else {
+        toast({ title: 'Category Deleted' });
+        fetchData(); // To update the uniqueCategories list
+    }
+  };
+
 
   if (loading) {
     return (
@@ -229,7 +271,6 @@ export default function TestsPage() {
   }
   
   const handleUpdateScheduledTest = (test: TestResult) => {
-    // A scheduled test was clicked, open the dialog to fill in the marks
     setEditingTest(test);
     setIsDialogOpen(true);
   }
@@ -266,8 +307,14 @@ export default function TestsPage() {
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
-                    <div className="flex-grow">
-                      <CardHeader className='flex flex-row items-start justify-between cursor-pointer' onClick={() => handleUpdateScheduledTest(test)}>
+                    <div 
+                      className="flex-grow cursor-pointer"
+                      onClick={(e) => {
+                          e.stopPropagation();
+                          handleUpdateScheduledTest(test);
+                      }}
+                    >
+                      <CardHeader className='flex flex-row items-start justify-between'>
                         <div>
                           <CardTitle className="text-lg">{test.name}</CardTitle>
                           <CardDescription>
@@ -275,7 +322,7 @@ export default function TestsPage() {
                           </CardDescription>
                         </div>
                       </CardHeader>
-                      <CardContent className="flex items-center justify-between text-sm text-primary font-medium cursor-pointer" onClick={() => handleUpdateScheduledTest(test)}>
+                      <CardContent className="flex items-center justify-between text-sm text-primary font-medium">
                         <span>Ready to Enter Marks</span>
                         <ArrowRight className="h-4 w-4" />
                       </CardContent>
@@ -285,7 +332,10 @@ export default function TestsPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={() => handleDelete(test.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(test.id);
+                          }}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -297,7 +347,7 @@ export default function TestsPage() {
             </CardContent>
           </Card>
         )}
-        
+
         {completedTests.length === 0 && scheduledTests.length === 0 && (
           <Card>
             <CardHeader>
@@ -466,6 +516,51 @@ export default function TestsPage() {
           </>
         )}
 
+        <Card className="mb-6">
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle className="text-lg">Manage Categories</CardTitle>
+              <Dialog open={isAddCategoryOpen} onOpenChange={setAddCategoryOpen}>
+                  <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm">
+                          <PlusCircle className="h-4 w-4 mr-2" />
+                          Add Category
+                      </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                      <DialogHeader>
+                          <DialogTitle>Add a New Category</DialogTitle>
+                          <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                          <Label htmlFor="new-category-name">Category Name</Label>
+                          <Input 
+                              id="new-category-name"
+                              value={newCategoryName}
+                              onChange={(e) => setNewCategoryName(e.target.value)}
+                              placeholder="e.g., JEE Advanced"
+                          />
+                      </div>
+                      <DialogFooter>
+                          <Button onClick={handleAddCategory}>Add</Button>
+                      </DialogFooter>
+                  </DialogContent>
+              </Dialog>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+              {uniqueCategories.map(category => (
+                  <div key={category} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
+                     <span className="text-sm font-normal px-2">{category}</span>
+                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteCategory(category)}>
+                          <Trash className="h-3 w-3" />
+                     </Button>
+                  </div>
+              ))}
+               {uniqueCategories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <div className='flex flex-wrap items-center justify-between gap-4'>
@@ -611,3 +706,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    
