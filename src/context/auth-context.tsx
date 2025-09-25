@@ -24,6 +24,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   linkStudent: (secretKey: string) => Promise<void>;
   getStudentSecretKey: () => Promise<string | null>;
+  refetchUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,7 +35,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  const fetchUserProfile = useCallback(async (sessionUser: SupabaseUser) => {
+  const fetchUserProfile = useCallback(async (sessionUser: SupabaseUser | null) => {
+    if (!sessionUser) {
+      setUser(null);
+      return null;
+    }
+    
     const { data: profile } = await supabase
       .from('profiles')
       .select('id, name, role, avatar_url')
@@ -56,24 +62,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return null;
   }, []);
 
+  const refetchUser = useCallback(async () => {
+    const { data: { user: sessionUser } } = await supabase.auth.getUser();
+    await fetchUserProfile(sessionUser);
+  }, [fetchUserProfile]);
+
+
   useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         setLoading(true);
-        if (session) {
-          await fetchUserProfile(session.user);
-        } else {
-          setUser(null);
-        }
+        await fetchUserProfile(session?.user || null);
         setLoading(false);
       }
     );
 
     const checkInitialSession = async () => {
        const { data: { session } } = await supabase.auth.getSession();
-       if (session) {
-         await fetchUserProfile(session.user);
-       }
+       await fetchUserProfile(session?.user || null);
        setLoading(false);
     }
     checkInitialSession();
@@ -81,7 +87,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       authListener?.subscription.unsubscribe();
     };
-  }, [router, fetchUserProfile]);
+  }, [fetchUserProfile]);
 
 
   const login = async (email: string, password: string) => {
@@ -169,7 +175,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user, loading, pathname, router]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey, refetchUser }}>
       {children}
     </AuthContext.Provider>
   );
@@ -182,5 +188,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
-    
