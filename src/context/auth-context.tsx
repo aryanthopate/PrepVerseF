@@ -125,7 +125,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     if (role === 'student') {
-        const secret_key = `sk_${crypto.randomUUID()}`;
+        const randomPart = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        const secret_key = `sk_${randomPart}`;
         const { error: keyError } = await supabase
             .from('student_keys')
             .insert({ id: authData.user.id, secret_key });
