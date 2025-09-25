@@ -103,38 +103,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password,
+        options: {
+            data: {
+                full_name: `${firstName} ${lastName}`,
+                role: role,
+            }
+        }
     });
+
     if (authError) throw authError;
     if (!authData.user) throw new Error("Sign up failed, no user returned");
 
-    const name = `${firstName} ${lastName}`;
-    
-    // The trigger handles the insert. We now update the profile with name and role.
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .update({
-        name,
-        role,
-        email,
-      })
-      .eq('id', authData.user.id);
-
-    if (profileError) {
-        console.error('Error updating profile:', profileError);
-        throw profileError;
-    }
-
-    if (role === 'student') {
-        const randomPart = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-        const secret_key = `sk_${randomPart}`;
-        const { error: keyError } = await supabase
-            .from('student_keys')
-            .insert({ id: authData.user.id, secret_key });
-        if (keyError) {
-            console.error('Error creating student key:', keyError);
-            throw keyError;
-        }
-    }
+    // The database trigger now handles profile and student key creation.
+    // The app code no longer needs to do any inserts.
   };
 
   const logout = async () => {
