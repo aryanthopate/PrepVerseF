@@ -105,6 +105,14 @@ export default function TestsPage() {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+  
+  useEffect(() => {
+    if (data?.tests) {
+        const categories = [...new Set(data.tests.map(t => t.category).filter((c): c is string => !!c))];
+        setUniqueCategories(categories);
+    }
+  }, [data?.tests]);
+
 
   const handleTestSaved = () => {
     fetchData();
@@ -243,6 +251,7 @@ export default function TestsPage() {
   const handleDeleteCategory = async (categoryToDelete: string) => {
     if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete}" category? This will remove it from all associated tests.`)) return;
 
+    const originalCategories = [...uniqueCategories];
     setUniqueCategories(prev => prev.filter(c => c !== categoryToDelete));
     
     const originalTests = data?.tests;
@@ -259,8 +268,10 @@ export default function TestsPage() {
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
         // Revert UI changes on failure
-        setUniqueCategories(prev => [...prev, categoryToDelete].sort());
-        setData(prevData => prevData ? ({ ...prevData, tests: originalTests || [] }) : null);
+        setUniqueCategories(originalCategories);
+        if (originalTests) {
+            setData(prevData => prevData ? ({ ...prevData, tests: originalTests }) : null);
+        }
     } else {
         toast({ title: 'Category Deleted' });
         // No full fetchData() needed, UI is already updated optimistically
@@ -366,7 +377,10 @@ export default function TestsPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={() => handleDelete(test.id)}
+                          onClick={(e) => {
+                              e.stopPropagation();
+                              handleDelete(test.id);
+                          }}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -552,12 +566,10 @@ export default function TestsPage() {
             <CardHeader>
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
-                <DialogTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
+                <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
                     <PlusCircle className="h-4 w-4 mr-2" />
                     Add Category
-                  </Button>
-                </DialogTrigger>
+                </Button>
               </div>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
