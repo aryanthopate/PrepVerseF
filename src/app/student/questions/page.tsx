@@ -209,11 +209,12 @@ export default function QuestionsPage() {
       const chapterInfo = chapterMap.get(log.chapter_id);
       const subjectName = chapterInfo ? subjectMap.get(chapterInfo.subjectId) : 'Unknown';
       if (subjectName && subjectName !== 'Unknown') {
-        if (!acc[subjectName]) acc[subjectName] = 0;
-        acc[subjectName] += log.total_questions;
+        if (!acc[subjectName]) acc[subjectName] = { total: 0, correct: 0 };
+        acc[subjectName].total += log.total_questions;
+        acc[subjectName].correct += log.correct_questions;
       }
       return acc;
-    }, {} as Record<string, number>);
+    }, {} as Record<string, { total: number, correct: number }>);
 
     const byChapter = logs.reduce((acc, log) => {
       const chapterInfo = chapterMap.get(log.chapter_id);
@@ -225,9 +226,14 @@ export default function QuestionsPage() {
     }, {} as Record<string, number>);
 
     const topChapters = Object.entries(byChapter).sort(([, a], [, b]) => b - a).slice(0, 5);
-    const topSubjects = Object.entries(bySubject).sort(([, a], [, b]) => b - a);
+    const topSubjectsChartData = Object.entries(bySubject).map(([name, data]) => ({
+      name,
+      total: data.total,
+      accuracy: data.total > 0 ? (data.correct / data.total) * 100 : 0
+    })).sort((a,b) => b.total - a.total);
 
-    return { totalQuestions, totalCorrect, totalIncorrect, overallAccuracy, questionsToday, chartData, topSubjects, topChapters };
+
+    return { totalQuestions, totalCorrect, totalIncorrect, overallAccuracy, questionsToday, chartData, topSubjectsChartData, topChapters };
   }, [data?.logs, chapterMap, subjectMap]);
 
 
@@ -299,8 +305,8 @@ export default function QuestionsPage() {
                 </Card>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
-                <Card className="md:col-span-2 lg:col-span-2 xl:col-span-2">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-5">
+                <Card className="md:col-span-2 lg:col-span-2 xl:col-span-3">
                     <CardHeader><CardTitle>Questions Over Time</CardTitle></CardHeader>
                     <CardContent className="h-[250px] w-full">
                         <ResponsiveContainer>
@@ -320,49 +326,63 @@ export default function QuestionsPage() {
                         </ResponsiveContainer>
                     </CardContent>
                 </Card>
-                 <Card>
+                 <Card className="xl:col-span-2">
                     <CardHeader><CardTitle>Correct vs. Incorrect</CardTitle></CardHeader>
-                    <CardContent className="h-[250px] w-full">
-                         <ResponsiveContainer>
-                            <PieChart>
-                                <Pie 
-                                    dataKey="value"
-                                    data={[{name: 'Correct', value: analytics?.totalCorrect || 0}, {name: 'Incorrect', value: analytics?.totalIncorrect || 0}]}
-                                    cx="50%"
-                                    cy="50%"
-                                    innerRadius={60}
-                                    outerRadius={80}
-                                    paddingAngle={5}
-                                    fill="#8884d8"
-                                >
-                                {[{name: 'Correct', value: analytics?.totalCorrect}, {name: 'Incorrect', value: analytics?.totalIncorrect}].map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                ))}
-                                </Pie>
-                                <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
-                                <Legend verticalAlign="bottom" height={36}/>
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader><CardTitle>Questions by Subject</CardTitle></CardHeader>
-                    <CardContent className="h-[250px] w-full">
-                       <ScrollArea className="h-full">
-                         <div className="space-y-4">
-                            {analytics?.topSubjects.map(([subject, count]) => (
-                                <div key={subject} className="space-y-1">
-                                    <div className="flex justify-between text-sm font-medium">
-                                        <span>{subject}</span>
-                                        <span>{count.toLocaleString()}</span>
-                                    </div>
-                                    <div className="h-2 bg-muted rounded-full">
-                                        <div className="h-2 bg-primary rounded-full" style={{width: `${(count / analytics.totalQuestions) * 100}%`}}></div>
+                    <CardContent className="h-[250px] w-full flex items-center justify-center">
+                         <div className="grid grid-cols-2 items-center gap-4 w-full">
+                            <ResponsiveContainer width="100%" height={150}>
+                                <PieChart>
+                                    <Pie 
+                                        dataKey="value"
+                                        data={[{name: 'Correct', value: analytics?.totalCorrect || 0}, {name: 'Incorrect', value: analytics?.totalIncorrect || 0}]}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={40}
+                                        outerRadius={60}
+                                        paddingAngle={5}
+                                        fill="#8884d8"
+                                        stroke="hsl(var(--background))"
+                                        strokeWidth={3}
+                                    >
+                                    {[{name: 'Correct', value: analytics?.totalCorrect}, {name: 'Incorrect', value: analytics?.totalIncorrect}].map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                    ))}
+                                    </Pie>
+                                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
+                                </PieChart>
+                            </ResponsiveContainer>
+                            <div className="flex flex-col gap-2 text-sm">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-3 h-3 rounded-full" style={{backgroundColor: COLORS[0]}}></div>
+                                    <div>
+                                        <p className="font-semibold">Correct</p>
+                                        <p className="text-muted-foreground">{analytics?.totalCorrect.toLocaleString()}</p>
                                     </div>
                                 </div>
-                            ))}
+                                <div className="flex items-center gap-2">
+                                    <div className="w-3 h-3 rounded-full" style={{backgroundColor: COLORS[1]}}></div>
+                                    <div>
+                                        <p className="font-semibold">Incorrect</p>
+                                        <p className="text-muted-foreground">{analytics?.totalIncorrect.toLocaleString()}</p>
+                                    </div>
+                                </div>
+                            </div>
                          </div>
-                       </ScrollArea>
+                    </CardContent>
+                </Card>
+                 <Card className="md:col-span-2 lg:col-span-2 xl:col-span-5">
+                    <CardHeader><CardTitle>Subject Performance</CardTitle><CardDescription>Total questions solved and accuracy per subject.</CardDescription></CardHeader>
+                    <CardContent className="h-[300px] w-full">
+                       <ResponsiveContainer>
+                        <BarChart data={analytics?.topSubjectsChartData} layout="vertical" margin={{ left: 20, right: 20 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                          <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} width={80} tickLine={false} axisLine={false}/>
+                          <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }} formatter={(value, name) => name === 'accuracy' ? `${(value as number).toFixed(1)}%` : value} />
+                          <Legend />
+                          <Bar dataKey="total" fill="hsl(var(--primary))" name="Total Questions" radius={[0, 4, 4, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
                     </CardContent>
                 </Card>
             </div>
@@ -514,7 +534,3 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
-
-    
-
-    
