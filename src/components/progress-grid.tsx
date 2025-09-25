@@ -38,9 +38,9 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Edit, Trash, PlusCircle, Plus, X } from 'lucide-react';
+import { Trash, PlusCircle, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { ProgressData, Subject, Chapter, Module, Progress } from '@/hooks/use-progress-data';
+import { ProgressData } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
 
 type ProgressGridProps = {
@@ -77,7 +77,6 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }, [initialData, activeSubjectId]);
 
   useEffect(() => {
-    // When the dialog opens, pre-select the currently active subject
     if (isAddChapterOpen) {
       setChapterSubjectId(activeSubjectId);
     }
@@ -100,7 +99,6 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
     const newCompletedState = !currentState;
     
-    // Optimistic UI update
     let progressExists = false;
     const updatedProgress = data.progress.map(p => {
       if (p.chapter_id === chapterId && p.module_id === moduleId) {
@@ -126,13 +124,12 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
     if (error) {
       toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
-      // Revert optimistic update
       onDataChange({ ...data });
     }
   };
 
   const handleAddModule = async () => {
-    if (!newModuleName.trim() || !user) return;
+    if (!newModuleName.trim() || !user || !data) return;
     const { data: newModule, error } = await supabase.from('modules').insert({ user_id: user.id, name: newModuleName.trim() }).select().single();
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to add module."});
@@ -145,8 +142,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   };
   
   const handleDeleteModule = async (moduleId: number) => {
-    if (!user) return;
-    // Optimistic UI update
+    if (!user || !data) return;
     const originalModules = data.modules;
     onDataChange({ ...data, modules: data.modules.filter(m => m.id !== moduleId) });
 
@@ -160,7 +156,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   };
 
   const handleAddSubject = async () => {
-    if (!newSubjectName.trim() || !user) return;
+    if (!newSubjectName.trim() || !user || !data) return;
     const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Subject might already exist." });
@@ -173,7 +169,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }
 
   const handleDeleteSubject = async (subjectId: number) => {
-    if (!user) return;
+    if (!user || !data) return;
     const originalSubjects = data.subjects;
     const originalChapters = data.chapters;
     onDataChange({ 
@@ -182,7 +178,6 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       chapters: data.chapters.filter(c => c.subject_id !== subjectId)
     });
     
-    // The database will cascade delete chapters and progress
     const { error } = await supabase.from('subjects').delete().eq('id', subjectId);
     
     if (error) {
@@ -197,7 +192,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }
 
   const handleAddChapter = async () => {
-    if (!newChapterName.trim() || !user || !chapterSubjectId) {
+    if (!newChapterName.trim() || !user || !chapterSubjectId || !data) {
        toast({ variant: 'destructive', title: "Error", description: "Please select a subject and enter a chapter name." });
       return;
     }
@@ -213,7 +208,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }
 
   const handleDeleteChapter = async (chapterId: number) => {
-     if (!user) return;
+     if (!user || !data) return;
     const originalChapters = data.chapters;
     onDataChange({ ...data, chapters: data.chapters.filter(c => c.id !== chapterId) });
 
