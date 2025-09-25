@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase-client';
@@ -185,15 +186,20 @@ export function AddTestDialog({
     setter(value.replace(regex, ''));
   };
 
-  useEffect(() => {
+    useEffect(() => {
         const numTotal = parseInt(totalQuestions, 10);
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
-
-        if (!isNaN(numTotal) && !isNaN(numCorrect) && !isNaN(numIncorrect) && (numTotal - numCorrect - numIncorrect) !== parseInt(unattemptedQuestions || '0', 10)) {
-            setUnattemptedQuestions(String(Math.max(0, numTotal - numCorrect - numIncorrect)));
+        
+        if (!isNaN(numTotal) && !isNaN(numCorrect) && !isNaN(numIncorrect) ) {
+            if (numCorrect + numIncorrect > numTotal) {
+                // This case is tricky. Maybe we should not auto-calculate if it creates a conflict.
+                // For now, let's just assume one of the others is wrong.
+            } else {
+                 setUnattemptedQuestions(String(numTotal - numCorrect - numIncorrect));
+            }
         }
-    }, [totalQuestions, correctQuestions, incorrectQuestions, unattemptedQuestions]);
+    }, [totalQuestions, correctQuestions, incorrectQuestions]);
 
     useEffect(() => {
         const numCorrect = parseInt(correctQuestions, 10);
@@ -213,6 +219,9 @@ export function AddTestDialog({
 
         if (!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(marksCorrect) && !isNaN(marksIncorrect)) {
             const score = (numCorrect * marksCorrect) - (numIncorrect * marksIncorrect);
+            setTotalScore(score.toFixed(2));
+        } else if (!isNaN(numCorrect) && !isNaN(marksCorrect)) {
+            const score = (numCorrect * marksCorrect);
             setTotalScore(score.toFixed(2));
         } else {
             setTotalScore('');
@@ -555,7 +564,6 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
                   key={option.value}
                   onSelect={() => {
                     handleSelect(option.value);
-                    setOpen(true);
                   }}
                   value={option.label}
                 >
@@ -589,8 +597,9 @@ function CategoryCombobox({
   const [inputValue, setInputValue] = React.useState(value)
  
   useEffect(() => {
-    setInputValue(value)
-  }, [value])
+    setInputValue(value);
+    setValue(value);
+  }, [value, setValue])
 
   const handleSelect = (currentValue: string) => {
     const newValue = currentValue === inputValue ? "" : currentValue
