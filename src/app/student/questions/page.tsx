@@ -685,7 +685,7 @@ export default function QuestionsPage() {
                     </CardHeader>
                     <CardContent>
                        <TabsContent value="subject">
-                         <div className="h-48 pr-6 mb-4">
+                         <div className="h-48 pr-6">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart layout="vertical" data={analytics?.bySubject.slice().reverse()} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
@@ -699,7 +699,7 @@ export default function QuestionsPage() {
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
-                         <Separator />
+                         <Separator className="mb-4" />
                          <div className="flex justify-end mt-2 -mb-2">
                             {accordionState.length > 0 && 
                                 <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
