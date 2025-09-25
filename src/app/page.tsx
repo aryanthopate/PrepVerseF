@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Rocket, Target, BarChart, ArrowRight, BookOpen, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function HomePage() {
   return (
@@ -13,7 +14,8 @@ export default function HomePage() {
             <Rocket className="h-7 w-7 text-primary" />
             <span>PrepVerse</span>
           </Link>
-          <nav className="flex items-center gap-4">
+          <nav className="flex items-center gap-2">
+            <ThemeToggle />
             <Button variant="ghost" asChild>
               <Link href="/login">Login</Link>
             </Button>
@@ -28,10 +30,10 @@ export default function HomePage() {
 
       <main className="flex-1">
         <section className="relative w-full py-24 md:py-40 lg:py-48">
-          <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[radial-gradient(#2d3748_1px,transparent_1px)] [background-size:32px_32px]"></div>
+          <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[radial-gradient(hsl(var(--muted))_1px,transparent_1px)] [background-size:32px_32px]"></div>
           <div className="container text-center">
             <h1 className="text-4xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl animate-fade-in-down">
-              <span className="bg-clip-text text-transparent bg-gradient-to-br from-gray-200 via-gray-400 to-gray-600">
+              <span className="bg-clip-text text-transparent bg-gradient-to-br from-foreground/80 via-foreground to-foreground/80">
                 Unlock Your Potential with PrepVerse
               </span>
             </h1>
@@ -65,8 +67,8 @@ export default function HomePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                <Card className="bg-card/50 backdrop-blur-sm border-white/10 transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10">
                 <CardHeader className="flex flex-row items-center gap-4">
-                   <div className="p-3 rounded-full bg-primary/10">
-                     <BarChart className="h-6 w-6 text-primary" />
+                   <div className="p-3 rounded-full bg-primary/10 text-primary">
+                     <BarChart className="h-6 w-6" />
                    </div>
                    <CardTitle>Detailed Analytics</CardTitle>
                 </CardHeader>
@@ -78,8 +80,8 @@ export default function HomePage() {
               </Card>
               <Card className="bg-card/50 backdrop-blur-sm border-white/10 transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10">
                  <CardHeader className="flex flex-row items-center gap-4">
-                   <div className="p-3 rounded-full bg-primary/10">
-                     <Users className="h-6 w-6 text-primary" />
+                   <div className="p-3 rounded-full bg-primary/10 text-primary">
+                     <Users className="h-6 w-6" />
                    </div>
                    <CardTitle>Parent-Student Sync</CardTitle>
                 </CardHeader>
@@ -91,8 +93,8 @@ export default function HomePage() {
               </Card>
               <Card className="bg-card/50 backdrop-blur-sm border-white/10 transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10">
                  <CardHeader className="flex flex-row items-center gap-4">
-                   <div className="p-3 rounded-full bg-primary/10">
-                     <Target className="h-6 w-6 text-primary" />
+                   <div className="p-3 rounded-full bg-primary/10 text-primary">
+                     <Target className="h-6 w-6" />
                    </div>
                    <CardTitle>Goal Setting</CardTitle>
                 </CardHeader>

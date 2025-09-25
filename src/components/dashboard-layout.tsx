@@ -44,7 +44,8 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
+import { ThemeToggle } from "./theme-toggle";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -141,7 +142,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter className="mt-auto group-[[data-state=collapsed]]:hidden group-hover:block">
+        <SidebarFooter className="mt-auto group-[[data-state=collapsed]]:hidden">
            <Card className="bg-primary/10 border-primary/20 text-center">
               <CardContent className="p-4">
                 <div className="mx-auto mb-3 h-12 w-12 flex items-center justify-center rounded-full bg-primary/20 text-primary">
@@ -160,35 +161,38 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             <SidebarTrigger className="md:hidden" />
             <h1 className="text-2xl font-semibold tracking-tight">{getPageTitle()}</h1>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className="flex items-center gap-2 rounded-full p-2 focus-visible:ring-0"
-              >
-                <Avatar className="h-9 w-9">
-                  <AvatarImage src={user?.photoURL || undefined} alt={user?.name || "User"} />
-                  <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
-                </Avatar>
-                <div className="hidden md:flex flex-col items-start">
-                    <span className="font-medium text-sm">{user?.name}</span>
-                </div>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>{user?.name}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href={userRole === "student" ? "/student/profile" : "/parent/profile"}>Profile</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled>Settings</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={logout}>
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>Log out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="flex items-center gap-2 rounded-full p-2 focus-visible:ring-0"
+                >
+                  <Avatar className="h-9 w-9">
+                    <AvatarImage src={user?.photoURL || undefined} alt={user?.name || "User"} />
+                    <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
+                  </Avatar>
+                  <div className="hidden md:flex flex-col items-start">
+                      <span className="font-medium text-sm">{user?.name}</span>
+                  </div>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>{user?.name}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href={userRole === "student" ? "/student/profile" : "/parent/profile"}>Profile</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled>Settings</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={logout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </header>
         <main className="flex-1 p-4 sm:px-6 sm:py-4">{children}</main>
       </SidebarInset>
