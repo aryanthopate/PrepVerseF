@@ -58,6 +58,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   
   const [newModuleName, setNewModuleName] = useState("");
   const [newChapterName, setNewChapterName] = useState("");
+  const [chapterSubjectId, setChapterSubjectId] = useState<number | null>(null);
   const [newSubjectName, setNewSubjectName] = useState("");
 
   const [isAddModuleOpen, setAddModuleOpen] = useState(false);
@@ -66,10 +67,21 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
   useEffect(() => {
     setData(initialData);
-    if (initialData?.subjects && initialData.subjects.length > 0 && !activeSubjectId) {
-      setActiveSubjectId(initialData.subjects[0].id);
+    if (initialData?.subjects && initialData.subjects.length > 0) {
+      if (!activeSubjectId || !initialData.subjects.some(s => s.id === activeSubjectId)) {
+        setActiveSubjectId(initialData.subjects[0].id);
+      }
+    } else {
+      setActiveSubjectId(null);
     }
   }, [initialData, activeSubjectId]);
+
+  useEffect(() => {
+    // When the dialog opens, pre-select the currently active subject
+    if (isAddChapterOpen) {
+      setChapterSubjectId(activeSubjectId);
+    }
+  }, [isAddChapterOpen, activeSubjectId])
 
   const activeChapters = useMemo(() => {
     return data?.chapters.filter(c => c.subject_id === activeSubjectId) || [];
@@ -89,14 +101,20 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     const newCompletedState = !currentState;
     
     // Optimistic UI update
-    const updatedProgress = data.progress.map(p => 
-      p.chapter_id === chapterId && p.module_id === moduleId ? { ...p, completed: newCompletedState } : p
-    );
-    // If progress does not exist, add it
-    if (!updatedProgress.find(p => p.chapter_id === chapterId && p.module_id === moduleId)) {
+    let progressExists = false;
+    const updatedProgress = data.progress.map(p => {
+      if (p.chapter_id === chapterId && p.module_id === moduleId) {
+        progressExists = true;
+        return { ...p, completed: newCompletedState };
+      }
+      return p;
+    });
+
+    if (!progressExists) {
       const optimisticProgress = { id: Date.now(), user_id: user.id, chapter_id: chapterId, module_id: moduleId, completed: newCompletedState, created_at: new Date().toISOString() };
       updatedProgress.push(optimisticProgress);
     }
+
     onDataChange({ ...data, progress: updatedProgress });
 
     const { error } = await supabase.from('progress').upsert({
@@ -179,10 +197,13 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }
 
   const handleAddChapter = async () => {
-    if (!newChapterName.trim() || !user || !activeSubjectId) return;
-    const { data: newChapter, error } = await supabase.from('chapters').insert({ user_id: user.id, subject_id: activeSubjectId, name: newChapterName.trim() }).select().single();
+    if (!newChapterName.trim() || !user || !chapterSubjectId) {
+       toast({ variant: 'destructive', title: "Error", description: "Please select a subject and enter a chapter name." });
+      return;
+    }
+    const { data: newChapter, error } = await supabase.from('chapters').insert({ user_id: user.id, subject_id: chapterSubjectId, name: newChapterName.trim() }).select().single();
     if (error) {
-      toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist." });
+      toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist for this subject." });
       return;
     }
     onDataChange({ ...data, chapters: [...data.chapters, newChapter] });
@@ -214,16 +235,18 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 <CardDescription>Track your progress for each module within a chapter.</CardDescription>
             </div>
             <div className="flex items-center gap-2">
-                 <Select onValueChange={(val) => setActiveSubjectId(Number(val))} value={String(activeSubjectId)}>
-                    <SelectTrigger className="w-48">
-                        <SelectValue placeholder="Select a subject" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {data.subjects.map(subject => (
-                            <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                {data.subjects.length > 0 && activeSubjectId && (
+                    <Select onValueChange={(val) => setActiveSubjectId(Number(val))} value={String(activeSubjectId)}>
+                        <SelectTrigger className="w-48">
+                            <SelectValue placeholder="Select a subject" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {data.subjects.map(subject => (
+                                <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                )}
             </div>
         </div>
       </CardHeader>
@@ -310,15 +333,36 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 <TableRow>
                 <TableHead className="w-[300px] font-bold sticky left-0 bg-background z-10">
                     <div className='flex justify-between items-center'>
-                        <span>Chapter ({activeSubject?.name})</span>
+                        <span>Chapter ({activeSubject?.name || '...'})</span>
                         {!isReadOnly && (
                             <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="ghost" size="icon"><Plus className="h-4 w-4" /></Button>
                                 </DialogTrigger>
                                 <DialogContent>
-                                    <DialogHeader><DialogTitle>Add New Chapter to {activeSubject?.name}</DialogTitle></DialogHeader>
-                                    <Input value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="Chapter Name"/>
+                                    <DialogHeader>
+                                      <DialogTitle>Add New Chapter</DialogTitle>
+                                      <DialogDescription>Select the subject and enter the name for the new chapter.</DialogDescription>
+                                    </DialogHeader>
+                                    <div className="grid gap-4 py-4">
+                                      <div className="grid gap-2">
+                                        <Label htmlFor="subject-select">Subject</Label>
+                                        <Select onValueChange={(val) => setChapterSubjectId(Number(val))} value={chapterSubjectId ? String(chapterSubjectId) : ''}>
+                                            <SelectTrigger id="subject-select">
+                                                <SelectValue placeholder="Select a subject" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {data.subjects.map(subject => (
+                                                    <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                      </div>
+                                      <div className="grid gap-2">
+                                        <Label htmlFor="chapter-name">Chapter Name</Label>
+                                        <Input id="chapter-name" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="e.g., Kinematics"/>
+                                      </div>
+                                    </div>
                                     <DialogFooter><Button onClick={handleAddChapter}>Add Chapter</Button></DialogFooter>
                                 </DialogContent>
                             </Dialog>
@@ -328,20 +372,14 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 {data.modules.map(module => (
                     <TableHead key={module.id} className="text-center font-bold">{module.name}</TableHead>
                 ))}
+                {!isReadOnly && <TableHead className="w-12"></TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {activeChapters.map(chapter => (
                 <TableRow key={chapter.id}>
                     <TableCell className="font-medium sticky left-0 bg-background z-10">
-                      <div className='flex justify-between items-center'>
                         {chapter.name}
-                        {!isReadOnly && (
-                          <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleDeleteChapter(chapter.id)}>
-                            <X className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
                     </TableCell>
                     {data.modules.map(module => {
                       const isChecked = !!data.progress.find(p => p.chapter_id === chapter.id && p.module_id === module.id)?.completed;
@@ -356,11 +394,24 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         </TableCell>
                       )
                     })}
+                    {!isReadOnly && (
+                      <TableCell>
+                          <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDeleteChapter(chapter.id)}>
+                            <Trash className="h-4 w-4" />
+                          </Button>
+                      </TableCell>
+                    )}
                 </TableRow>
                 ))}
             </TableBody>
             </Table>
         </div>
+        {activeChapters.length === 0 && (
+          <div className="text-center text-muted-foreground p-8">
+            <p>No chapters found for {activeSubject?.name}.</p>
+            <p>Click the '+' icon in the table header to add one.</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
