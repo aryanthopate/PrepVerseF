@@ -1,14 +1,34 @@
 "use client";
+import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { useAuth } from "@/context/auth-context";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { Copy } from 'lucide-react';
 
 export default function ProfilePage() {
-    const { user } = useAuth();
+    const { user, getStudentSecretKey } = useAuth();
+    const [secretKey, setSecretKey] = useState<string | null>(null);
+    const { toast } = useToast();
+
+    useEffect(() => {
+        if (user?.role === 'student') {
+            getStudentSecretKey().then(setSecretKey);
+        }
+    }, [user, getStudentSecretKey]);
+
+    const copyToClipboard = () => {
+        if (secretKey) {
+            navigator.clipboard.writeText(secretKey);
+            toast({ title: "Copied!", description: "Secret key copied to clipboard." });
+        }
+    };
+
   return (
-    <DashboardLayout userRole="student">
-      <div className="grid gap-4">
+    <DashboardLayout userRole={user?.role || 'student'}>
+      <div className="grid gap-6">
         <Card>
             <CardHeader>
                 <CardTitle>Your Profile</CardTitle>
@@ -25,6 +45,23 @@ export default function ProfilePage() {
                 </div>
             </CardContent>
         </Card>
+
+        {user?.role === 'student' && secretKey && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your Secret Key</CardTitle>
+              <CardDescription>Share this key with a parent to allow them to view your analytics.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-4 p-2 rounded-md bg-muted">
+                <p className="font-mono text-sm break-all flex-1">{secretKey}</p>
+                <Button variant="ghost" size="icon" onClick={copyToClipboard}>
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </DashboardLayout>
   );

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogClose,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,24 +25,35 @@ import {
 } from "@/components/ui/card";
 
 export default function ParentDashboard() {
-  const { user } = useAuth();
+  const { user, linkStudent } = useAuth();
   const [studentKey, setStudentKey] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  const handleAddStudent = () => {
-    // In a real app, you would validate this key against your database
-    if (studentKey.trim() !== '') {
-      console.log('Linking student with key:', studentKey);
+  const handleAddStudent = async () => {
+    if (studentKey.trim() === '') {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Key',
+        description: 'Please enter a valid student key.',
+      });
+      return;
+    }
+    
+    try {
+      await linkStudent(studentKey);
       toast({
         title: 'Student Linked',
         description: 'You can now view their analytics.',
       });
       setStudentKey('');
-    } else {
+      setIsDialogOpen(false); 
+    } catch (error: any) {
+      console.error("Failed to link student:", error);
       toast({
         variant: 'destructive',
-        title: 'Invalid Key',
-        description: 'Please enter a valid student key.',
+        title: 'Failed to link',
+        description: error.message || 'Could not link student account.',
       });
     }
   };
@@ -57,7 +69,7 @@ export default function ParentDashboard() {
                 Link a student account to view their analytics.
               </CardDescription>
             </div>
-            <Dialog>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button>Add Student</Button>
               </DialogTrigger>
@@ -82,7 +94,7 @@ export default function ParentDashboard() {
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button type="submit" onClick={handleAddStudent}>Link Account</Button>
+                    <Button type="submit" onClick={handleAddStudent}>Link Account</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>

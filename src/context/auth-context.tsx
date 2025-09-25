@@ -20,6 +20,8 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ role: 'student' | 'parent' }>;
   signup: (email: string, password: string, firstName: string, lastName: string, role: 'student' | 'parent') => Promise<void>;
   logout: () => Promise<void>;
+  linkStudent: (secretKey: string) => Promise<void>;
+  getStudentSecretKey: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -47,6 +49,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         } else {
           setUser(null);
           setLoading(false);
+          router.push('/login');
         }
       }
     );
@@ -54,6 +57,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       authListener?.subscription.unsubscribe();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function fetchUserProfile(supabaseUser: SupabaseUser) {
@@ -114,18 +118,78 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     if (profileError) {
         console.error('Error creating profile:', profileError);
-        // Potentially delete the user from auth if profile creation fails
         throw profileError;
+    }
+
+    if (role === 'student') {
+        const secret_key = `sk_${crypto.randomUUID()}`;
+        const { error: keyError } = await supabase
+            .from('student_keys')
+            .insert({ id: authData.user.id, secret_key });
+        if (keyError) {
+            console.error('Error creating student key:', keyError);
+            throw keyError;
+        }
     }
   };
 
   const logout = async () => {
     await supabase.auth.signOut();
+    setUser(null);
     router.push('/login');
   };
 
+  const linkStudent = async (secretKey: string) => {
+    if (!user || user.role !== 'parent') {
+      throw new Error("Only parents can link students.");
+    }
+
+    const { data: studentKeyData, error: keyError } = await supabase
+      .from('student_keys')
+      .select('id')
+      .eq('secret_key', secretKey)
+      .single();
+
+    if (keyError || !studentKeyData) {
+      console.error('Error finding student key:', keyError);
+      throw new Error("Invalid or unknown student key.");
+    }
+    
+    const student_id = studentKeyData.id;
+
+    const { error: linkError } = await supabase
+      .from('student_parent_links')
+      .insert({ student_id, parent_id: user.id });
+
+    if (linkError) {
+       if (linkError.code === '23505') { // unique constraint violation
+        throw new Error("This student is already linked to your account.");
+      }
+      console.error('Error linking student:', linkError);
+      throw new Error("Could not link student account.");
+    }
+  };
+
+  const getStudentSecretKey = async (): Promise<string | null> => {
+     if (!user || user.role !== 'student') {
+      return null;
+    }
+    const { data, error } = await supabase
+      .from('student_keys')
+      .select('secret_key')
+      .eq('id', user.id)
+      .single();
+
+    if (error || !data) {
+      console.error('Error fetching secret key:', error);
+      return null;
+    }
+    return data.secret_key;
+  };
+
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey }}>
       {!loading && children}
     </AuthContext.Provider>
   );
