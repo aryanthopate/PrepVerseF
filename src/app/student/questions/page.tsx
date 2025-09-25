@@ -8,7 +8,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from '@/components/ui/skeleton';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Legend } from 'recharts';
 import { LogQuestionsDialog, QuestionLog } from '@/components/log-questions-dialog';
 import { Chapter, Subject } from '@/hooks/use-progress-data';
 import { useToast } from '@/hooks/use-toast';
@@ -20,13 +20,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowUp, ArrowDown, Trash, Edit, Filter, Calendar as CalendarIcon, X as XIcon } from 'lucide-react';
+import { ArrowUp, ArrowDown, Trash, Edit, Calendar as CalendarIcon, X as XIcon } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface QuestionAnalyticsData {
   subjects: Subject[];
@@ -34,7 +35,7 @@ interface QuestionAnalyticsData {
   logs: QuestionLog[];
 }
 
-const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--destructive))'];
+const COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))'];
 const ITEMS_PER_PAGE = 10;
 
 export default function QuestionsPage() {
@@ -182,16 +183,18 @@ export default function QuestionsPage() {
 
   const analytics = useMemo(() => {
     if (!data?.logs) return null;
-    const totalQuestions = data.logs.reduce((sum, log) => sum + log.total_questions, 0);
-    const totalCorrect = data.logs.reduce((sum, log) => sum + log.correct_questions, 0);
-    const totalIncorrect = data.logs.reduce((sum, log) => sum + log.incorrect_questions, 0);
+    const logs = data.logs;
+
+    const totalQuestions = logs.reduce((sum, log) => sum + log.total_questions, 0);
+    const totalCorrect = logs.reduce((sum, log) => sum + log.correct_questions, 0);
+    const totalIncorrect = totalQuestions - totalCorrect;
     const overallAccuracy = totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0;
     
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const questionsToday = data.logs.filter(log => new Date(log.created_at) >= today).reduce((sum, log) => sum + log.total_questions, 0);
+    const questionsToday = logs.filter(log => new Date(log.created_at) >= today).reduce((sum, log) => sum + log.total_questions, 0);
 
-    const solvedByDay = data.logs.reduce((acc, log) => {
+    const solvedByDay = logs.reduce((acc, log) => {
         const date = new Date(log.created_at).toISOString().split('T')[0];
         if (!acc[date]) {
             acc[date] = 0;
@@ -201,9 +204,31 @@ export default function QuestionsPage() {
     }, {} as Record<string, number>);
 
     const chartData = Object.entries(solvedByDay).map(([date, count]) => ({ date, count })).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    
+    const bySubject = logs.reduce((acc, log) => {
+      const chapterInfo = chapterMap.get(log.chapter_id);
+      const subjectName = chapterInfo ? subjectMap.get(chapterInfo.subjectId) : 'Unknown';
+      if (subjectName && subjectName !== 'Unknown') {
+        if (!acc[subjectName]) acc[subjectName] = 0;
+        acc[subjectName] += log.total_questions;
+      }
+      return acc;
+    }, {} as Record<string, number>);
 
-    return { totalQuestions, totalCorrect, totalIncorrect, overallAccuracy, questionsToday, chartData };
-  }, [data?.logs]);
+    const byChapter = logs.reduce((acc, log) => {
+      const chapterInfo = chapterMap.get(log.chapter_id);
+      if (chapterInfo) {
+        if (!acc[chapterInfo.name]) acc[chapterInfo.name] = 0;
+        acc[chapterInfo.name] += log.total_questions;
+      }
+      return acc;
+    }, {} as Record<string, number>);
+
+    const topChapters = Object.entries(byChapter).sort(([, a], [, b]) => b - a).slice(0, 5);
+    const topSubjects = Object.entries(bySubject).sort(([, a], [, b]) => b - a);
+
+    return { totalQuestions, totalCorrect, totalIncorrect, overallAccuracy, questionsToday, chartData, topSubjects, topChapters };
+  }, [data?.logs, chapterMap, subjectMap]);
 
 
   if (loading) {
@@ -274,8 +299,8 @@ export default function QuestionsPage() {
                 </Card>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-                <Card>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
+                <Card className="md:col-span-2 lg:col-span-2 xl:col-span-2">
                     <CardHeader><CardTitle>Questions Over Time</CardTitle></CardHeader>
                     <CardContent className="h-[250px] w-full">
                         <ResponsiveContainer>
@@ -315,8 +340,29 @@ export default function QuestionsPage() {
                                 ))}
                                 </Pie>
                                 <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
+                                <Legend verticalAlign="bottom" height={36}/>
                             </PieChart>
                         </ResponsiveContainer>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><CardTitle>Questions by Subject</CardTitle></CardHeader>
+                    <CardContent className="h-[250px] w-full">
+                       <ScrollArea className="h-full">
+                         <div className="space-y-4">
+                            {analytics?.topSubjects.map(([subject, count]) => (
+                                <div key={subject} className="space-y-1">
+                                    <div className="flex justify-between text-sm font-medium">
+                                        <span>{subject}</span>
+                                        <span>{count.toLocaleString()}</span>
+                                    </div>
+                                    <div className="h-2 bg-muted rounded-full">
+                                        <div className="h-2 bg-primary rounded-full" style={{width: `${(count / analytics.totalQuestions) * 100}%`}}></div>
+                                    </div>
+                                </div>
+                            ))}
+                         </div>
+                       </ScrollArea>
                     </CardContent>
                 </Card>
             </div>
@@ -468,5 +514,7 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    
 
     
