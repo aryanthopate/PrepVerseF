@@ -37,14 +37,28 @@ export default function TestsPage() {
   const fetchData = async () => {
     if (!user) return;
     setLoading(true);
-    const { data, error } = await supabase.rpc('get_test_analytics_data', { p_user_id: user.id });
-    if (error) {
+    try {
+      const [subjectsRes, chaptersRes, testsRes] = await Promise.all([
+        supabase.from('subjects').select('*').eq('user_id', user.id),
+        supabase.from('chapters').select('*').eq('user_id', user.id),
+        supabase.from('test_results').select('*').eq('user_id', user.id).order('test_date', { ascending: false })
+      ]);
+
+      if (subjectsRes.error) throw subjectsRes.error;
+      if (chaptersRes.error) throw chaptersRes.error;
+      if (testsRes.error) throw testsRes.error;
+
+      setData({
+        subjects: subjectsRes.data || [],
+        chapters: chaptersRes.data || [],
+        tests: testsRes.data || [],
+      });
+    } catch (error: any) {
       console.error("Error fetching test analytics:", error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch test data.' });
-    } else {
-      setData(data);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
