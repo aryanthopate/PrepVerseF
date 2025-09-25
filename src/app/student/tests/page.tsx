@@ -56,6 +56,7 @@ export default function TestsPage() {
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
   const [subjectFilter, setSubjectFilter] = React.useState<string>('all');
   const [typeFilter, setTypeFilter] = React.useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = React.useState<string>('all');
   
   const [accuracyTestId, setAccuracyTestId] = useState<string>('overall');
 
@@ -122,8 +123,19 @@ export default function TestsPage() {
     return new Map(data.subjects.map(s => [s.id, s.name]));
   }, [data?.subjects]);
 
+  const { scheduledTests, completedTests, uniqueCategories } = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled').sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()) || [];
+    const completed = data?.tests.filter(t => t.status === 'completed') || [];
+    const categories = [...new Set(completed.map(t => t.category).filter((c): c is string => !!c))];
+
+    return { scheduledTests: scheduled, completedTests: completed, uniqueCategories: categories };
+  }, [data?.tests]);
+
   const filteredTests = useMemo(() => {
-    let tests = data?.tests.filter(t => t.status === 'completed') || [];
+    let tests = completedTests || [];
     
     if (dateRange?.from) {
       tests = tests.filter(test => {
@@ -150,19 +162,13 @@ export default function TestsPage() {
       tests = tests.filter(test => test.test_type === typeFilter);
     }
     
-    return tests;
-  }, [data?.tests, dateRange, subjectFilter, typeFilter, data?.subjects]);
-  
-
-  const { scheduledTests, completedTests } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    if(categoryFilter !== 'all') {
+      tests = tests.filter(test => test.category === categoryFilter);
+    }
     
-    const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled').sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()) || [];
-    const completed = data?.tests.filter(t => t.status === 'completed') || [];
-
-    return { scheduledTests: scheduled, completedTests: completed };
-  }, [data?.tests]);
+    return tests;
+  }, [completedTests, dateRange, subjectFilter, typeFilter, categoryFilter, data?.subjects]);
+  
 
   const analytics = useMemo(() => {
     if (!completedTests || completedTests.length === 0) return null;
@@ -470,7 +476,7 @@ export default function TestsPage() {
                     <CardTitle>Test History</CardTitle>
                     <CardDescription>A detailed log of all your completed tests.</CardDescription>
                 </div>
-                 <div className="flex items-center gap-2">
+                 <div className="flex items-center gap-2 flex-wrap">
                     <Popover>
                         <PopoverTrigger asChild>
                             <Button
@@ -507,6 +513,16 @@ export default function TestsPage() {
                             />
                         </PopoverContent>
                     </Popover>
+                    
+                    <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                        <SelectTrigger className="w-[160px]">
+                            <SelectValue placeholder="Filter by category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Categories</SelectItem>
+                            {uniqueCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
 
                     <Select value={typeFilter} onValueChange={setTypeFilter}>
                         <SelectTrigger className="w-[160px]">
@@ -531,8 +547,8 @@ export default function TestsPage() {
                         </SelectContent>
                     </Select>
 
-                    {(dateRange || subjectFilter !== 'all' || typeFilter !== 'all') && (
-                        <Button variant="ghost" size="sm" onClick={() => { setDateRange(undefined); setSubjectFilter('all'); setTypeFilter('all'); }}>
+                    {(dateRange || subjectFilter !== 'all' || typeFilter !== 'all' || categoryFilter !== 'all') && (
+                        <Button variant="ghost" size="sm" onClick={() => { setDateRange(undefined); setSubjectFilter('all'); setTypeFilter('all'); setCategoryFilter('all'); }}>
                         Reset
                         <XIcon className="ml-2 h-4 w-4" />
                         </Button>
@@ -579,7 +595,7 @@ export default function TestsPage() {
                                       </div>
                                     </TableCell>
                                     <TableCell className="text-right font-semibold">{test.total_marks_obtained}/{test.total_marks}</TableCell>
-                                    <TableCell className="text-right">{test.correct_questions + test.incorrect_questions > 0 ? ((test.correct_questions / (test.correct_questions + test.incorrect_questions)) * 100).toFixed(1) + '%' : 'N/A'}</TableCell>
+                                    <TableCell className="text-right">{test.correct_questions != null && test.incorrect_questions != null && (test.correct_questions + test.incorrect_questions > 0) ? ((test.correct_questions / (test.correct_questions + test.incorrect_questions)) * 100).toFixed(1) + '%' : 'N/A'}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-end gap-1">
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(test)}><Edit className="h-4 w-4" /></Button>
@@ -598,3 +614,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    
