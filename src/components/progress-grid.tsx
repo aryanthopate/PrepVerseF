@@ -38,10 +38,12 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Trash, PlusCircle, Plus } from 'lucide-react';
+import { Trash, PlusCircle, Plus, BrainCircuit, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { ProgressData } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
+import { generateChaptersAction } from '@/app/actions/generate-chapters';
+
 
 type ProgressGridProps = {
   initialData: ProgressData | null;
@@ -60,6 +62,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const [newChapterName, setNewChapterName] = useState("");
   const [chapterSubjectId, setChapterSubjectId] = useState<number | null>(null);
   const [newSubjectName, setNewSubjectName] = useState("");
+  const [isGeneratingChapters, setIsGeneratingChapters] = useState(false);
 
   const [isAddModuleOpen, setAddModuleOpen] = useState(false);
   const [isAddChapterOpen, setAddChapterOpen] = useState(false);
@@ -95,7 +98,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }
 
   const handleCheckboxChange = async (chapterId: number, moduleId: number, currentState: boolean) => {
-    if (isReadOnly || !user) return;
+    if (isReadOnly || !user || !data) return;
 
     const newCompletedState = !currentState;
     
@@ -186,7 +189,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     } else {
       toast({ title: "Subject Deleted" });
       if (activeSubjectId === subjectId) {
-        setActiveSubjectId(data?.subjects?.[0]?.id || null);
+        setActiveSubjectId(data.subjects.length > 1 ? data.subjects.filter(s => s.id !== subjectId)[0].id : null);
       }
     }
   }
@@ -220,6 +223,60 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ title: "Chapter Deleted" });
     }
   }
+  
+  const handleGenerateChapters = async () => {
+    if (!user || !data?.exam_setting || data.subjects.length === 0) {
+      toast({ variant: 'destructive', title: "Cannot Generate", description: "Exam and subjects must be set up first."});
+      return;
+    }
+
+    setIsGeneratingChapters(true);
+    toast({ title: "Generating Chapters with AI...", description: "This might take a moment. Please wait." });
+
+    try {
+      const aiChapters = await generateChaptersAction({
+        examName: data.exam_setting.exam_name,
+        subjects: data.subjects.map(s => s.name),
+      });
+
+      const chapterInsertPayload = aiChapters.subjects.flatMap(subjectWithChapters => {
+        const dbSubject = data.subjects.find(s => s.name === subjectWithChapters.subject);
+        if (!dbSubject) return [];
+
+        return subjectWithChapters.chapters.map(chapter => ({
+          user_id: user.id,
+          subject_id: dbSubject.id,
+          name: chapter.chapterName,
+        }));
+      });
+
+      if (chapterInsertPayload.length > 0) {
+        const { data: newChapters, error: chapterError } = await supabase
+          .from('chapters')
+          .insert(chapterInsertPayload)
+          .select();
+
+        if (chapterError) {
+           // This is not a fatal error, as some chapters might already exist.
+          console.warn("AI chapter insertion had some issues (some may exist already):", chapterError);
+        }
+
+        if (newChapters) {
+           // Filter out duplicates before adding to state
+          const existingChapterNames = new Set(data.chapters.map(c => `${c.subject_id}-${c.name}`));
+          const uniqueNewChapters = newChapters.filter(c => !existingChapterNames.has(`${c.subject_id}-${c.name}`));
+          onDataChange({ ...data, chapters: [...data.chapters, ...uniqueNewChapters] });
+        }
+      }
+      
+      toast({ title: "Chapters Generated!", description: "Your progress grid has been updated." });
+    } catch (err: any) {
+      console.error("Chapter generation failed:", err);
+      toast({ variant: 'destructive', title: "Generation Failed", description: err.message });
+    } finally {
+      setIsGeneratingChapters(false);
+    }
+  };
 
   return (
     <Card>
@@ -295,17 +352,23 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
             <Card className="mb-6">
               <CardHeader>
                 <div className="flex justify-between items-center">
-                  <CardTitle className="text-lg">Manage Subjects</CardTitle>
-                  <Dialog open={isAddSubjectOpen} onOpenChange={setAddSubjectOpen}>
-                      <DialogTrigger asChild>
-                          <Button variant="ghost" size="sm"><PlusCircle className="h-4 w-4 mr-2" />Add Subject</Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                          <DialogHeader><DialogTitle>Add New Subject</DialogTitle></DialogHeader>
-                          <Input value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} placeholder="Subject Name"/>
-                          <DialogFooter><Button onClick={handleAddSubject}>Add Subject</Button></DialogFooter>
-                      </DialogContent>
-                  </Dialog>
+                  <CardTitle className="text-lg">Manage Subjects & Chapters</CardTitle>
+                  <div className="flex items-center gap-2">
+                     <Button variant="outline" size="sm" onClick={handleGenerateChapters} disabled={isGeneratingChapters}>
+                        {isGeneratingChapters ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <BrainCircuit className="h-4 w-4 mr-2" />}
+                         Generate Chapters
+                      </Button>
+                    <Dialog open={isAddSubjectOpen} onOpenChange={setAddSubjectOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="ghost" size="sm"><PlusCircle className="h-4 w-4 mr-2" />Add Subject</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader><DialogTitle>Add New Subject</DialogTitle></DialogHeader>
+                            <Input value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} placeholder="Subject Name"/>
+                            <DialogFooter><Button onClick={handleAddSubject}>Add Subject</Button></DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2">
@@ -404,10 +467,12 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         {activeChapters.length === 0 && (
           <div className="text-center text-muted-foreground p-8">
             <p>No chapters found for {activeSubject?.name}.</p>
-            <p>Click the '+' icon in the table header to add one.</p>
+            <p>Click the '+' icon in the table header to add one, or use the "Generate Chapters" button.</p>
           </div>
         )}
       </CardContent>
     </Card>
   );
 }
+
+    
