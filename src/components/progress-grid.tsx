@@ -81,10 +81,15 @@ export function ProgressGrid({ isReadOnly = false }: ProgressGridProps) {
   const handleCheckboxChange = (chapter: string, moduleId: string) => {
     if (isReadOnly) return;
     setProgress(prev => {
-      const newProgress = { ...prev };
-      if (!newProgress[chapter]) newProgress[chapter] = {};
-      newProgress[chapter][moduleId] = !newProgress[chapter]?.[moduleId];
-      return newProgress;
+        const newProgress = { ...prev };
+        if (!newProgress[chapter]) {
+            newProgress[chapter] = {};
+        }
+        newProgress[chapter] = {
+            ...newProgress[chapter],
+            [moduleId]: !newProgress[chapter]?.[moduleId],
+        };
+        return newProgress;
     });
   };
 
