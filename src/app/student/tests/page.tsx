@@ -266,8 +266,8 @@ export default function TestsPage() {
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
-                    <div className="flex-grow cursor-pointer" onClick={() => handleUpdateScheduledTest(test)}>
-                      <CardHeader className='flex flex-row items-start justify-between'>
+                    <div className="flex-grow">
+                      <CardHeader className='flex flex-row items-start justify-between cursor-pointer' onClick={() => handleUpdateScheduledTest(test)}>
                         <div>
                           <CardTitle className="text-lg">{test.name}</CardTitle>
                           <CardDescription>
@@ -275,7 +275,7 @@ export default function TestsPage() {
                           </CardDescription>
                         </div>
                       </CardHeader>
-                      <CardContent className="flex items-center justify-between text-sm text-primary font-medium">
+                      <CardContent className="flex items-center justify-between text-sm text-primary font-medium cursor-pointer" onClick={() => handleUpdateScheduledTest(test)}>
                         <span>Ready to Enter Marks</span>
                         <ArrowRight className="h-4 w-4" />
                       </CardContent>
@@ -285,10 +285,7 @@ export default function TestsPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(test.id);
-                          }}
+                          onClick={() => handleDelete(test.id)}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -614,5 +611,3 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
-
-    
