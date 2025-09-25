@@ -110,6 +110,7 @@ export default function QuestionsPage() {
     if(!confirm('Are you sure you want to delete this log?')) return;
     
     const { error } = await supabase.from('question_logs').delete().eq('id', logId);
+
     if (error) {
       toast({ variant: 'destructive', title: 'Error', description: `Failed to delete log. ${error.message}` });
     } else {
@@ -945,5 +946,3 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
-
-    

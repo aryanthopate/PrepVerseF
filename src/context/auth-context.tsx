@@ -58,17 +58,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        setLoading(true);
         if (session) {
           await fetchUserProfile(session.user);
-        } else if (event === 'SIGNED_OUT') {
+        } else {
           setUser(null);
-          router.push('/login');
         }
         setLoading(false);
       }
     );
 
-    // Also check for initial session
     const checkInitialSession = async () => {
        const { data: { session } } = await supabase.auth.getSession();
        if (session) {
@@ -117,9 +116,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     setLoading(true);
-    await supabase.auth.signOut();
-    setUser(null);
-    router.push('/login');
+    const { error } = await supabase.auth.signOut();
+    if (!error) {
+      setUser(null);
+      router.push('/login');
+    } else {
+      console.error("Logout failed:", error);
+    }
     setLoading(false);
   };
 

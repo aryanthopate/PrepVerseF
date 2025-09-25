@@ -78,35 +78,34 @@ export default function TestsPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('get_test_analytics_data', { p_user_id: user.id });
+      const { data: rpcData, error } = await supabase.rpc('get_test_analytics_data', { p_user_id: user.id });
       if (error) throw error;
       
-      const testData = (data.tests || []).map((t: any) => {
-        const category = Array.isArray(t.category) ? t.category[0] : t.category;
-        return {
+      const enrichedTests = (rpcData.tests || []).map((t: any) => ({
           ...t,
-          category,
-          category_id: category?.id ?? null,
-        };
-      });
+          category: (rpcData.categories || []).find((c: TestCategory) => c.id === t.category_id),
+      }));
 
       setData({
-        subjects: data.subjects || [],
-        chapters: data.chapters || [],
-        tests: testData as TestResult[],
-        categories: data.categories || [],
+        subjects: rpcData.subjects || [],
+        chapters: rpcData.chapters || [],
+        tests: enrichedTests,
+        categories: rpcData.categories || [],
       });
 
     } catch (error: any) {
       console.error("Error fetching test analytics:", error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch test data.' });
+      setData(null); // Set data to null on error to show message
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
+    if (user) {
+      fetchData();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -129,7 +128,7 @@ export default function TestsPage() {
       toast({ variant: 'destructive', title: 'Error', description: `Failed to delete test. ${error.message}` });
     } else {
       toast({ title: 'Test Result Deleted' });
-      fetchData(); // Refetch data on success
+      fetchData();
     }
   };
 
@@ -811,5 +810,3 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
-
-    
