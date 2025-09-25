@@ -144,30 +144,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!user || user.role !== 'parent') {
       throw new Error("Only parents can link students.");
     }
-
-    const { data: studentKeyData, error: keyError } = await supabase
-      .from('student_keys')
-      .select('id')
-      .eq('secret_key', secretKey)
-      .single();
-
-    if (keyError || !studentKeyData) {
-      console.error('Error finding student key:', keyError);
-      throw new Error("Invalid or unknown student key.");
-    }
     
-    const student_id = studentKeyData.id;
+    // The RPC function 'link_student_by_key' will handle the logic
+    const { error } = await supabase.rpc('link_student_by_key', {
+      p_parent_id: user.id,
+      p_secret_key: secretKey
+    });
 
-    const { error: linkError } = await supabase
-      .from('student_parent_links')
-      .insert({ student_id, parent_id: user.id });
-
-    if (linkError) {
-       if (linkError.code === '23505') { // unique constraint violation
-        throw new Error("This student is a'ready linked to your account.");
-      }
-      console.error('Error linking student:', linkError);
-      throw new Error("Could not link student account.");
+    if (error) {
+      console.error('Error linking student:', error);
+      throw new Error(error.message || "Could not link student account.");
     }
   };
 
@@ -182,8 +168,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       .single();
 
     if (error || !data) {
-      console.error('Error fetching secret key:', error);
-      return null;
+      // If no key, maybe create one? For now, just return null.
+      const { data: newKeyData, error: newKeyError } = await supabase.rpc('create_student_key_if_not_exists', { p_student_id: user.id });
+      if (newKeyError) {
+        console.error('Error creating secret key:', newKeyError);
+        return null;
+      }
+      return newKeyData;
     }
     return data.secret_key;
   };
@@ -197,7 +188,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey }}>
-      {loading ? null : children}
+      {children}
     </AuthContext.Provider>
   );
 };
@@ -209,3 +200,98 @@ export const useAuth = () => {
   }
   return context;
 };
+
+/*
+-- Additional SQL functions needed for this context
+
+-- Run this in your Supabase SQL editor
+
+CREATE OR REPLACE FUNCTION public.create_student_key_if_not_exists(p_student_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+    v_secret_key TEXT;
+BEGIN
+    SELECT secret_key INTO v_secret_key FROM student_keys WHERE id = p_student_id;
+
+    IF v_secret_key IS NULL THEN
+        v_secret_key := 'key_' || substr(md5(random()::text), 0, 16);
+        INSERT INTO student_keys (id, secret_key) VALUES (p_student_id, v_secret_key);
+    END IF;
+
+    RETURN v_secret_key;
+END;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.link_student_by_key(p_parent_id uuid, p_secret_key text)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_student_id UUID;
+BEGIN
+    SELECT id INTO v_student_id FROM student_keys WHERE secret_key = p_secret_key;
+
+    IF v_student_id IS NULL THEN
+        RAISE EXCEPTION 'Invalid or unknown student key.';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM student_parent_links WHERE student_id = v_student_id AND parent_id = p_parent_id) THEN
+        RAISE EXCEPTION 'This student is already linked to your account.';
+    END IF;
+
+    INSERT INTO student_parent_links (student_id, parent_id)
+    VALUES (v_student_id, p_parent_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_linked_students(p_parent_id uuid)
+ RETURNS TABLE(id uuid, name text)
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+    RETURN QUERY
+    SELECT p.id, p.name
+    FROM profiles p
+    JOIN student_parent_links spl ON p.id = spl.student_id
+    WHERE spl.parent_id = p_parent_id;
+END;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.setup_user_exam(p_user_id uuid, p_exam_name text, p_subjects text[], p_modules text[])
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_subject_id INT;
+    v_subject_name TEXT;
+    v_module_name TEXT;
+BEGIN
+    -- Set exam name
+    INSERT INTO user_exam_settings (id, exam_name)
+    VALUES (p_user_id, p_exam_name);
+
+    -- Add default modules
+    FOREACH v_module_name IN ARRAY p_modules
+    LOOP
+        INSERT INTO modules (user_id, name) VALUES (p_user_id, v_module_name);
+    END LOOP;
+
+    -- Add subjects and get their IDs
+    FOREACH v_subject_name IN ARRAY p_subjects
+    LOOP
+        INSERT INTO subjects (user_id, name)
+        VALUES (p_user_id, v_subject_name)
+        RETURNING id INTO v_subject_id;
+        
+        -- We could pre-populate chapters here if we had them
+        -- For now, we leave chapters empty for the user to add
+    END LOOP;
+END;
+$function$;
+
+*/

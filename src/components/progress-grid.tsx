@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { supabase } from '@/lib/supabase-client';
+import { useAuth } from '@/context/auth-context';
 import {
   Table,
   TableBody,
@@ -33,234 +35,327 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Edit, Trash, PlusCircle } from 'lucide-react';
+import { Edit, Trash, PlusCircle, Plus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-
-// Mock Data based on your prompt
-const modulesConfig = [
-  { id: 'notes', name: 'Notes' },
-  { id: 'short_notes', name: 'Short Notes' },
-  { id: 'questions', name: 'Questions' },
-  { id: 'revision', name: 'Revision' },
-];
-
-const jeeSubjects = {
-  Physics: ["Kinematics", "Laws of Motion", "Work, Energy, Power", "Rotational Motion", "Gravitation", "Properties of Solids and Liquids", "Thermodynamics", "Optics", "Electrostatics"],
-  Chemistry: ["Some Basic Concepts of Chemistry", "Structure of Atom", "Chemical Bonding", "States of Matter", "Thermodynamics", "Equilibrium", "Redox Reactions", "Organic Chemistry - Basic Principles"],
-  Mathematics: ["Sets, Relations and Functions", "Complex Numbers", "Matrices and Determinants", "Permutations and Combinations", "Binomial Theorem", "Sequences and Series", "Calculus", "Coordinate Geometry"],
-};
-
-const exams = ["JEE", "NEET", "UPSC"];
+import { ProgressData, Subject, Chapter, Module, Progress } from '@/hooks/use-progress-data';
+import { ExamSetupDialog } from './exam-setup-dialog';
 
 type ProgressGridProps = {
+  initialData: ProgressData | null;
+  onDataChange: (data: ProgressData) => void;
   isReadOnly?: boolean;
 }
 
-export function ProgressGrid({ isReadOnly = false }: ProgressGridProps) {
-  const [selectedSubject, setSelectedSubject] = useState('Physics');
-  const [chapters, setChapters] = useState(jeeSubjects.Physics);
-  const [modules, setModules] = useState(modulesConfig);
-  const [editingModule, setEditingModule] = useState<null | { id: string; name: string }>(null);
-  const [newModuleName, setNewModuleName] = useState("");
-  const [isAddModuleOpen, setAddModuleOpen] = useState(false);
-  const [isChooseExamOpen, setChooseExamOpen] = useState(false);
+export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: ProgressGridProps) {
+  const { user } = useAuth();
   const { toast } = useToast();
 
-  // In a real app, this state would come from a database
-  const [progress, setProgress] = useState<Record<string, Record<string, boolean>>>({});
+  const [data, setData] = useState<ProgressData | null>(initialData);
+  const [activeSubjectId, setActiveSubjectId] = useState<number | null>(null);
+  
+  const [newModuleName, setNewModuleName] = useState("");
+  const [newChapterName, setNewChapterName] = useState("");
+  const [newSubjectName, setNewSubjectName] = useState("");
 
-  const handleSubjectChange = (subject: string) => {
-    setSelectedSubject(subject);
-    setChapters(jeeSubjects[subject as keyof typeof jeeSubjects]);
-  };
+  const [isAddModuleOpen, setAddModuleOpen] = useState(false);
+  const [isAddChapterOpen, setAddChapterOpen] = useState(false);
+  const [isAddSubjectOpen, setAddSubjectOpen] = useState(false);
 
-  const handleCheckboxChange = (chapter: string, moduleId: string) => {
-    if (isReadOnly) return;
-    setProgress(prev => {
-        const newProgress = { ...prev };
-        if (!newProgress[chapter]) {
-            newProgress[chapter] = {};
-        }
-        newProgress[chapter] = {
-            ...newProgress[chapter],
-            [moduleId]: !newProgress[chapter]?.[moduleId],
-        };
-        return newProgress;
-    });
-  };
+  useEffect(() => {
+    setData(initialData);
+    if (initialData?.subjects && initialData.subjects.length > 0 && !activeSubjectId) {
+      setActiveSubjectId(initialData.subjects[0].id);
+    }
+  }, [initialData]);
 
-  const handleSaveModule = () => {
-    if (editingModule) {
-      setModules(mods => mods.map(m => m.id === editingModule.id ? editingModule : m));
-      setEditingModule(null);
+  const activeChapters = useMemo(() => {
+    return data?.chapters.filter(c => c.subject_id === activeSubjectId) || [];
+  }, [data?.chapters, activeSubjectId]);
+  
+  const activeSubject = useMemo(() => {
+    return data?.subjects.find(s => s.id === activeSubjectId);
+  }, [data?.subjects, activeSubjectId]);
+
+  if (!data?.exam_setting) {
+    return <ExamSetupDialog onSetupComplete={onDataChange} />;
+  }
+
+  const handleCheckboxChange = async (chapterId: number, moduleId: number, currentState: boolean) => {
+    if (isReadOnly || !user) return;
+
+    const newCompletedState = !currentState;
+    
+    // Optimistic UI update
+    const updatedProgress = data.progress.map(p => 
+      p.chapter_id === chapterId && p.module_id === moduleId ? { ...p, completed: newCompletedState } : p
+    );
+    // If progress does not exist, add it
+    if (!updatedProgress.find(p => p.chapter_id === chapterId && p.module_id === moduleId)) {
+      const optimisticProgress = { id: Date.now(), user_id: user.id, chapter_id: chapterId, module_id: moduleId, completed: newCompletedState, created_at: new Date().toISOString() };
+      updatedProgress.push(optimisticProgress);
+    }
+    onDataChange({ ...data, progress: updatedProgress });
+
+    const { error } = await supabase.from('progress').upsert({
+      user_id: user.id,
+      chapter_id: chapterId,
+      module_id: moduleId,
+      completed: newCompletedState
+    }, { onConflict: 'user_id, chapter_id, module_id' });
+
+    if (error) {
+      toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
+      // Revert optimistic update
+      onDataChange({ ...data });
     }
   };
 
-  const handleAddModule = () => {
-    if (newModuleName.trim()) {
-      const newModule = {
-        id: newModuleName.toLowerCase().replace(/\s+/g, '_') + '_' + Date.now(),
-        name: newModuleName.trim(),
-      };
-      setModules(prev => [...prev, newModule]);
-      setNewModuleName("");
-      setAddModuleOpen(false);
-      toast({ title: "Module Added", description: `"${newModule.name}" has been added.` });
+  const handleAddModule = async () => {
+    if (!newModuleName.trim() || !user) return;
+    const { data: newModule, error } = await supabase.from('modules').insert({ user_id: user.id, name: newModuleName.trim() }).select().single();
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to add module."});
+      return;
     }
-  };
-
-  const handleDeleteModule = (moduleId: string) => {
-    setModules(prev => prev.filter(m => m.id !== moduleId));
-    // Also remove progress for that module
-    setProgress(prev => {
-        const newProgress = {...prev};
-        Object.keys(newProgress).forEach(chapter => {
-            delete newProgress[chapter][moduleId];
-        });
-        return newProgress;
-    });
-    toast({ title: "Module Removed" });
+    onDataChange({ ...data, modules: [...data.modules, newModule] });
+    setNewModuleName("");
+    setAddModuleOpen(false);
+    toast({ title: "Module Added" });
   };
   
+  const handleDeleteModule = async (moduleId: number) => {
+    if (!user) return;
+    // Optimistic UI update
+    const originalModules = data.modules;
+    onDataChange({ ...data, modules: data.modules.filter(m => m.id !== moduleId) });
+
+    const { error } = await supabase.from('modules').delete().eq('id', moduleId);
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to delete module." });
+      onDataChange({ ...data, modules: originalModules }); // Revert
+    } else {
+      toast({ title: "Module Deleted" });
+    }
+  };
+
+  const handleAddSubject = async () => {
+    if (!newSubjectName.trim() || !user) return;
+    const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Subject might already exist." });
+      return;
+    }
+    onDataChange({ ...data, subjects: [...data.subjects, newSubject] });
+    setNewSubjectName("");
+    setAddSubjectOpen(false);
+    toast({ title: "Subject Added" });
+  }
+
+  const handleDeleteSubject = async (subjectId: number) => {
+    if (!user) return;
+    const originalSubjects = data.subjects;
+    const originalChapters = data.chapters;
+    onDataChange({ 
+      ...data, 
+      subjects: data.subjects.filter(s => s.id !== subjectId),
+      chapters: data.chapters.filter(c => c.subject_id !== subjectId)
+    });
+    
+    // The database will cascade delete chapters and progress
+    const { error } = await supabase.from('subjects').delete().eq('id', subjectId);
+    
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to delete subject." });
+      onDataChange({ ...data, subjects: originalSubjects, chapters: originalChapters });
+    } else {
+      toast({ title: "Subject Deleted" });
+      if (activeSubjectId === subjectId) {
+        setActiveSubjectId(data?.subjects?.[0]?.id || null);
+      }
+    }
+  }
+
+  const handleAddChapter = async () => {
+    if (!newChapterName.trim() || !user || !activeSubjectId) return;
+    const { data: newChapter, error } = await supabase.from('chapters').insert({ user_id: user.id, subject_id: activeSubjectId, name: newChapterName.trim() }).select().single();
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist." });
+      return;
+    }
+    onDataChange({ ...data, chapters: [...data.chapters, newChapter] });
+    setNewChapterName("");
+    setAddChapterOpen(false);
+    toast({ title: "Chapter Added" });
+  }
+
+  const handleDeleteChapter = async (chapterId: number) => {
+     if (!user) return;
+    const originalChapters = data.chapters;
+    onDataChange({ ...data, chapters: data.chapters.filter(c => c.id !== chapterId) });
+
+    const { error } = await supabase.from('chapters').delete().eq('id', chapterId);
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to delete chapter." });
+      onDataChange({ ...data, chapters: originalChapters });
+    } else {
+      toast({ title: "Chapter Deleted" });
+    }
+  }
 
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <CardTitle>Chapter Progress</CardTitle>
+                <CardTitle>Chapter Progress: {data.exam_setting.exam_name}</CardTitle>
                 <CardDescription>Track your progress for each module within a chapter.</CardDescription>
             </div>
             <div className="flex items-center gap-2">
-                <Dialog open={isChooseExamOpen} onOpenChange={setChooseExamOpen}>
-                    <DialogTrigger asChild>
-                        <Button variant="outline">Choose Exam</Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Choose Your Exam</DialogTitle>
-                            <DialogDescription>Select the exam you are preparing for. This will tailor the subjects and chapters for you.</DialogDescription>
-                        </DialogHeader>
-                        <div className="grid gap-4 py-4">
-                           {exams.map(exam => (
-                                <Button key={exam} variant="secondary" onClick={() => {
-                                    // Logic to change subjects will be added later
-                                    setChooseExamOpen(false);
-                                    toast({title: `Switched to ${exam}`});
-                                }}>{exam}</Button>
-                           ))}
-                        </div>
-                    </DialogContent>
-                </Dialog>
-                <div className="w-48">
-                    <Select onValueChange={handleSubjectChange} defaultValue={selectedSubject}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select a subject" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {Object.keys(jeeSubjects).map(subject => (
-                                <SelectItem key={subject} value={subject}>{subject}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
+                 <Select onValueChange={(val) => setActiveSubjectId(Number(val))} value={String(activeSubjectId)}>
+                    <SelectTrigger className="w-48">
+                        <SelectValue placeholder="Select a subject" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {data.subjects.map(subject => (
+                            <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </div>
         </div>
       </CardHeader>
       <CardContent>
         {!isReadOnly && (
-            <div className="mb-6 p-4 border rounded-lg">
-                <div className="flex justify-between items-center mb-2">
-                    <h4 className="font-semibold">Customize Modules</h4>
-                    <Dialog open={isAddModuleOpen} onOpenChange={setAddModuleOpen}>
-                        <DialogTrigger asChild>
-                            <Button variant="ghost" size="sm">
-                                <PlusCircle className="h-4 w-4 mr-2" />
-                                Add Module
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Add a New Module</DialogTitle>
-                                <DialogDescription>Create a new item to track for each chapter.</DialogDescription>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
-                                <Label htmlFor="new-module-name">Module Name</Label>
-                                <Input 
-                                    id="new-module-name"
-                                    value={newModuleName}
-                                    onChange={(e) => setNewModuleName(e.target.value)}
-                                    placeholder="e.g., Mock Test 1"
-                                />
-                            </div>
-                            <DialogFooter>
-                                <Button onClick={handleAddModule}>Add</Button>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    {modules.map(module => (
+          <>
+            <Card className="mb-6">
+                <CardHeader>
+                  <div className="flex justify-between items-center">
+                    <CardTitle className="text-lg">Customize Modules</CardTitle>
+                      <Dialog open={isAddModuleOpen} onOpenChange={setAddModuleOpen}>
+                          <DialogTrigger asChild>
+                              <Button variant="ghost" size="sm">
+                                  <PlusCircle className="h-4 w-4 mr-2" />
+                                  Add Module
+                              </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                              <DialogHeader>
+                                  <DialogTitle>Add a New Module</DialogTitle>
+                                  <DialogDescription>Create a new item to track for each chapter (e.g., 'Revision 1', 'Mock Test').</DialogDescription>
+                              </DialogHeader>
+                              <div className="grid gap-4 py-4">
+                                  <Label htmlFor="new-module-name">Module Name</Label>
+                                  <Input 
+                                      id="new-module-name"
+                                      value={newModuleName}
+                                      onChange={(e) => setNewModuleName(e.target.value)}
+                                      placeholder="e.g., Mock Test 1"
+                                  />
+                              </div>
+                              <DialogFooter>
+                                  <Button onClick={handleAddModule}>Add</Button>
+                              </DialogFooter>
+                          </DialogContent>
+                      </Dialog>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                    {data.modules.map(module => (
                         <div key={module.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
-                           {editingModule?.id === module.id ? (
-                                <Input 
-                                    className="h-7"
-                                    value={editingModule.name}
-                                    onChange={(e) => setEditingModule({...editingModule, name: e.target.value})}
-                                    onBlur={handleSaveModule}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleSaveModule()}
-                                    autoFocus
-                                />
-                           ) : (
-                             <Badge variant="secondary" className="text-sm font-normal">{module.name}</Badge>
-                           )}
-
-                           {editingModule?.id !== module.id && (
-                            <>
-                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingModule(module)}>
-                                    <Edit className="h-3 w-3" />
-                                </Button>
-                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteModule(module.id)}>
-                                    <Trash className="h-3 w-3" />
-                                </Button>
-                            </>
-                           )}
+                           <span className="text-sm font-normal px-2">{module.name}</span>
+                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteModule(module.id)}>
+                                <Trash className="h-3 w-3" />
+                           </Button>
                         </div>
                     ))}
+                </CardContent>
+            </Card>
+
+            <Card className="mb-6">
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-lg">Manage Subjects</CardTitle>
+                  <Dialog open={isAddSubjectOpen} onOpenChange={setAddSubjectOpen}>
+                      <DialogTrigger asChild>
+                          <Button variant="ghost" size="sm"><PlusCircle className="h-4 w-4 mr-2" />Add Subject</Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                          <DialogHeader><DialogTitle>Add New Subject</DialogTitle></DialogHeader>
+                          <Input value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} placeholder="Subject Name"/>
+                          <DialogFooter><Button onClick={handleAddSubject}>Add Subject</Button></DialogFooter>
+                      </DialogContent>
+                  </Dialog>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">Add, edit, or delete your tracking modules.</p>
-            </div>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {data.subjects.map(subject => (
+                  <div key={subject.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
+                    <span className="text-sm font-normal px-2">{subject.name}</span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteSubject(subject.id)}>
+                      <Trash className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </>
         )}
 
         <div className="overflow-x-auto">
             <Table>
             <TableHeader>
                 <TableRow>
-                <TableHead className="w-[300px] font-bold sticky left-0 bg-background z-10">Chapter</TableHead>
-                {modules.map(module => (
+                <TableHead className="w-[300px] font-bold sticky left-0 bg-background z-10">
+                    <div className='flex justify-between items-center'>
+                        <span>Chapter ({activeSubject?.name})</span>
+                        {!isReadOnly && (
+                            <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
+                                <DialogTrigger asChild>
+                                    <Button variant="ghost" size="icon"><Plus className="h-4 w-4" /></Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader><DialogTitle>Add New Chapter to {activeSubject?.name}</DialogTitle></DialogHeader>
+                                    <Input value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="Chapter Name"/>
+                                    <DialogFooter><Button onClick={handleAddChapter}>Add Chapter</Button></DialogFooter>
+                                </DialogContent>
+                            </Dialog>
+                        )}
+                    </div>
+                </TableHead>
+                {data.modules.map(module => (
                     <TableHead key={module.id} className="text-center font-bold">{module.name}</TableHead>
                 ))}
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {chapters.map(chapter => (
-                <TableRow key={chapter}>
-                    <TableCell className="font-medium sticky left-0 bg-background z-10">{chapter}</TableCell>
-                    {modules.map(module => (
-                    <TableCell key={module.id} className="text-center">
-                        <Checkbox
-                        id={`${chapter}-${module.id}`}
-                        checked={!!progress[chapter]?.[module.id]}
-                        onCheckedChange={() => handleCheckboxChange(chapter, module.id)}
-                        disabled={isReadOnly}
-                        aria-label={`Mark ${module.name} as complete for ${chapter}`}
-                        />
+                {activeChapters.map(chapter => (
+                <TableRow key={chapter.id}>
+                    <TableCell className="font-medium sticky left-0 bg-background z-10">
+                      <div className='flex justify-between items-center'>
+                        {chapter.name}
+                        {!isReadOnly && (
+                          <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleDeleteChapter(chapter.id)}>
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
-                    ))}
+                    {data.modules.map(module => {
+                      const isChecked = !!data.progress.find(p => p.chapter_id === chapter.id && p.module_id === module.id)?.completed;
+                      return (
+                        <TableCell key={module.id} className="text-center">
+                            <Checkbox
+                              checked={isChecked}
+                              onCheckedChange={() => handleCheckboxChange(chapter.id, module.id, isChecked)}
+                              disabled={isReadOnly}
+                              aria-label={`Mark ${module.name} as complete for ${chapter.name}`}
+                            />
+                        </TableCell>
+                      )
+                    })}
                 </TableRow>
                 ))}
             </TableBody>
