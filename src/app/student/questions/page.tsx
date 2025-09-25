@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -19,7 +20,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowUp, ArrowDown, Trash, Edit } from 'lucide-react';
+import { ArrowUp, ArrowDown, Trash, Edit, Filter, Calendar as CalendarIcon, X as XIcon } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { DateRange } from 'react-day-picker';
+import { format } from 'date-fns';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 interface QuestionAnalyticsData {
   subjects: Subject[];
@@ -27,7 +34,8 @@ interface QuestionAnalyticsData {
   logs: QuestionLog[];
 }
 
-const COLORS = ['hsl(var(--chart-2))', 'hsl(var(--destructive))'];
+const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--destructive))'];
+const ITEMS_PER_PAGE = 10;
 
 export default function QuestionsPage() {
   const { user } = useAuth();
@@ -37,7 +45,12 @@ export default function QuestionsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingLog, setEditingLog] = useState<QuestionLog | null>(null);
   const [sortConfig, setSortConfig] = useState<{ key: keyof QuestionLog; direction: 'asc' | 'desc' } | null>({ key: 'created_at', direction: 'desc' });
-
+  const [currentPage, setCurrentPage] = useState(1);
+  
+  // Filters
+  const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
+  const [subjectFilter, setSubjectFilter] = React.useState<string>('all');
+  
   const fetchData = async () => {
     if (!user) return;
     setLoading(true);
@@ -69,7 +82,6 @@ export default function QuestionsPage() {
   const handleDelete = async (logId: number) => {
     if(!confirm('Are you sure you want to delete this log?')) return;
     
-    // Optimistic deletion
     const originalLogs = data?.logs;
     setData(prevData => prevData ? ({ ...prevData, logs: prevData.logs.filter(l => l.id !== logId) }) : null);
 
@@ -82,9 +94,52 @@ export default function QuestionsPage() {
     }
   };
   
+  const chapterMap = useMemo(() => {
+    if (!data?.chapters) return new Map<number, {name: string, subjectId: number}>();
+    return new Map(data.chapters.map(c => [c.id, { name: c.name, subjectId: c.subject_id }]));
+  }, [data?.chapters]);
+
+  const subjectMap = useMemo(() => {
+    if(!data?.subjects) return new Map<number, string>();
+    return new Map(data.subjects.map(s => [s.id, s.name]));
+  }, [data?.subjects]);
+
+
+  const filteredLogs = useMemo(() => {
+    let logs = data?.logs || [];
+    
+    // Date Range Filter
+    if (dateRange?.from) {
+      logs = logs.filter(log => {
+        const logDate = new Date(log.created_at);
+        logDate.setHours(0,0,0,0);
+        const fromDate = new Date(dateRange.from!);
+        fromDate.setHours(0,0,0,0);
+        
+        if (dateRange.to) {
+          const toDate = new Date(dateRange.to);
+          toDate.setHours(0,0,0,0);
+          return logDate >= fromDate && logDate <= toDate;
+        }
+        return logDate.getTime() === fromDate.getTime();
+      });
+    }
+
+    // Subject Filter
+    if(subjectFilter !== 'all' && data?.subjects) {
+      const subjectId = Number(subjectFilter);
+      logs = logs.filter(log => {
+        const chapterInfo = chapterMap.get(log.chapter_id);
+        return chapterInfo?.subjectId === subjectId;
+      });
+    }
+    
+    return logs;
+  }, [data?.logs, dateRange, subjectFilter, chapterMap, data?.subjects]);
+
+
   const sortedLogs = useMemo(() => {
-    if (!data?.logs) return [];
-    const sortableLogs = [...data.logs];
+    const sortableLogs = [...filteredLogs];
     if (sortConfig !== null) {
       sortableLogs.sort((a, b) => {
         const aValue = a[sortConfig.key];
@@ -100,7 +155,14 @@ export default function QuestionsPage() {
       });
     }
     return sortableLogs;
-  }, [data?.logs, sortConfig]);
+  }, [filteredLogs, sortConfig]);
+
+  const paginatedLogs = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    return sortedLogs.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [sortedLogs, currentPage]);
+
+  const totalPages = Math.ceil(sortedLogs.length / ITEMS_PER_PAGE);
 
   const requestSort = (key: keyof QuestionLog) => {
     let direction: 'asc' | 'desc' = 'asc';
@@ -108,6 +170,7 @@ export default function QuestionsPage() {
       direction = 'desc';
     }
     setSortConfig({ key, direction });
+    setCurrentPage(1);
   };
 
   const getSortIcon = (key: keyof QuestionLog) => {
@@ -116,11 +179,6 @@ export default function QuestionsPage() {
     }
     return sortConfig.direction === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
   };
-
-  const chapterMap = useMemo(() => {
-    if (!data?.chapters) return new Map<number, string>();
-    return new Map(data.chapters.map(c => [c.id, c.name]));
-  }, [data?.chapters]);
 
   const analytics = useMemo(() => {
     if (!data?.logs) return null;
@@ -265,8 +323,67 @@ export default function QuestionsPage() {
             
             <Card>
                 <CardHeader>
-                    <CardTitle>Log History</CardTitle>
-                    <CardDescription>A detailed list of all your question-solving sessions.</CardDescription>
+                    <div className='flex flex-wrap items-center justify-between gap-4'>
+                      <div>
+                        <CardTitle>Log History</CardTitle>
+                        <CardDescription>A detailed list of all your question-solving sessions.</CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button
+                                id="date"
+                                variant={"outline"}
+                                className={cn(
+                                    "w-[260px] justify-start text-left font-normal",
+                                    !dateRange && "text-muted-foreground"
+                                )}
+                                >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {dateRange?.from ? (
+                                    dateRange.to ? (
+                                    <>
+                                        {format(dateRange.from, "LLL dd, y")} -{" "}
+                                        {format(dateRange.to, "LLL dd, y")}
+                                    </>
+                                    ) : (
+                                    format(dateRange.from, "LLL dd, y")
+                                    )
+                                ) : (
+                                    <span>Pick a date range</span>
+                                )}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="end">
+                                <Calendar
+                                initialFocus
+                                mode="range"
+                                defaultMonth={dateRange?.from}
+                                selected={dateRange}
+                                onSelect={setDateRange}
+                                numberOfMonths={2}
+                                />
+                            </PopoverContent>
+                        </Popover>
+
+                        <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+                            <SelectTrigger className="w-[180px]">
+                                <SelectValue placeholder="Filter by subject" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Subjects</SelectItem>
+                                {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+
+                        {(dateRange || subjectFilter !== 'all') && (
+                           <Button variant="ghost" onClick={() => { setDateRange(undefined); setSubjectFilter('all'); }}>
+                            Reset
+                            <XIcon className="ml-2 h-4 w-4" />
+                           </Button>
+                        )}
+                      </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <div className="overflow-x-auto">
@@ -276,6 +393,7 @@ export default function QuestionsPage() {
                                     <TableHead className="cursor-pointer" onClick={() => requestSort('created_at')}>
                                       <div className='flex items-center gap-1'>Date {getSortIcon('created_at')}</div>
                                     </TableHead>
+                                    <TableHead>Subject</TableHead>
                                     <TableHead>Chapter</TableHead>
                                     <TableHead className="text-right cursor-pointer" onClick={() => requestSort('total_questions')}>
                                       <div className='flex items-center justify-end gap-1'>Total {getSortIcon('total_questions')}</div>
@@ -291,10 +409,15 @@ export default function QuestionsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {sortedLogs.map(log => (
+                                {paginatedLogs.map(log => {
+                                  const chapterInfo = chapterMap.get(log.chapter_id);
+                                  const subjectName = chapterInfo ? subjectMap.get(chapterInfo.subjectId) : 'Unknown';
+
+                                  return (
                                     <TableRow key={log.id}>
                                         <TableCell>{new Date(log.created_at).toLocaleDateString()}</TableCell>
-                                        <TableCell>{chapterMap.get(log.chapter_id) || 'Unknown Chapter'}</TableCell>
+                                        <TableCell>{subjectName}</TableCell>
+                                        <TableCell>{chapterInfo?.name || 'Unknown Chapter'}</TableCell>
                                         <TableCell className="text-right">{log.total_questions}</TableCell>
                                         <TableCell className="text-right text-green-500">{log.correct_questions}</TableCell>
                                         <TableCell className="text-right text-red-500">{log.incorrect_questions}</TableCell>
@@ -306,10 +429,37 @@ export default function QuestionsPage() {
                                             </div>
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                  )
+                                })}
                             </TableBody>
                         </Table>
+                         {paginatedLogs.length === 0 && (
+                            <div className="text-center text-muted-foreground p-8">
+                                <p>No logs found for the selected filters.</p>
+                            </div>
+                        )}
                     </div>
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-end space-x-2 py-4">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                          disabled={currentPage === 1}
+                        >
+                          Previous
+                        </Button>
+                        <span className='text-sm text-muted-foreground'>Page {currentPage} of {totalPages}</span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                          disabled={currentPage === totalPages}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    )}
                 </CardContent>
             </Card>
           </>
@@ -318,3 +468,5 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    
