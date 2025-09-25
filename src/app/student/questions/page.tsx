@@ -59,6 +59,7 @@ export default function QuestionsPage() {
   const [sortConfig, setSortConfig] = useState<{ key: keyof QuestionLog; direction: 'asc' | 'desc' } | null>({ key: 'created_at', direction: 'desc' });
   const [currentPage, setCurrentPage] = useState(1);
   const [accordionState, setAccordionState] = useState<string[]>([]);
+  const [totalBreakdownAccordionState, setTotalBreakdownAccordionState] = useState<string[]>([]);
   
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
@@ -269,6 +270,7 @@ export default function QuestionsPage() {
         const chaptersData = subjectChapters.map(chapter => {
             const chapterLogs = data.logs.filter(l => l.chapter_id === chapter.id);
             return {
+                id: chapter.id,
                 name: chapter.name,
                 total: chapterLogs.reduce((s, l) => s + l.total_questions, 0),
                 correct: chapterLogs.reduce((s, l) => s + l.correct_questions, 0),
@@ -278,13 +280,14 @@ export default function QuestionsPage() {
 
         if (chaptersData.length > 0) {
             acc[subject.name] = {
+                id: subject.id,
                 total: chaptersData.reduce((s, c) => s + c.total, 0),
                 chapters: chaptersData,
             };
         }
 
         return acc;
-    }, {} as Record<string, { total: number, chapters: { name: string; total: number; correct: number; incorrect: number; }[] }>);
+    }, {} as Record<string, { id: number; total: number; chapters: { id:number; name: string; total: number; correct: number; incorrect: number; }[] }>);
   }, [data]);
 
 
@@ -408,12 +411,29 @@ export default function QuestionsPage() {
                             <DialogTitle>Total Questions Breakdown</DialogTitle>
                             <DialogDescription>A complete history of all questions you've logged.</DialogDescription>
                         </DialogHeader>
+                        <div className="flex justify-end">
+                            {Object.keys(totalBreakdown).length > 0 &&
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                        if (totalBreakdownAccordionState.length > 0) {
+                                            setTotalBreakdownAccordionState([]);
+                                        } else {
+                                            setTotalBreakdownAccordionState(Object.values(totalBreakdown).map(v => `total-subject-${v.id}`));
+                                        }
+                                    }}
+                                >
+                                    {totalBreakdownAccordionState.length > 0 ? "Collapse All" : "Expand All"}
+                                </Button>
+                            }
+                         </div>
                         <ScrollArea className="max-h-[60vh]">
                           <div className="py-4 pr-6">
                             {Object.keys(totalBreakdown).length > 0 ? (
-                                <Accordion type="multiple" defaultValue={Object.keys(totalBreakdown)}>
+                                <Accordion type="multiple" value={totalBreakdownAccordionState} onValueChange={setTotalBreakdownAccordionState}>
                                 {Object.entries(totalBreakdown).map(([subject, details]) => (
-                                    <AccordionItem value={subject} key={subject}>
+                                    <AccordionItem value={`total-subject-${details.id}`} key={`total-subject-${details.id}`}>
                                         <AccordionTrigger>
                                             <div className="flex justify-between w-full pr-4">
                                                 <span className='font-bold'>{subject}</span>
