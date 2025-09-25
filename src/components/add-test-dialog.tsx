@@ -187,14 +187,13 @@ export function AddTestDialog({
         const numTotal = parseInt(totalQuestions, 10);
         const numCorrect = parseInt(correctQuestions, 10);
         const numIncorrect = parseInt(incorrectQuestions, 10);
+
+        if (numCorrect + numIncorrect > numTotal) {
+           return;
+        }
         
         if (!isNaN(numTotal) && !isNaN(numCorrect) && !isNaN(numIncorrect) ) {
-            if (numCorrect + numIncorrect > numTotal) {
-                // This case is tricky. Maybe we should not auto-calculate if it creates a conflict.
-                // For now, let's just assume one of the others is wrong.
-            } else {
-                 setUnattemptedQuestions(String(numTotal - numCorrect - numIncorrect));
-            }
+            setUnattemptedQuestions(String(numTotal - numCorrect - numIncorrect));
         }
     }, [totalQuestions, correctQuestions, incorrectQuestions]);
 
@@ -225,30 +224,6 @@ export function AddTestDialog({
         }
     }, [correctQuestions, incorrectQuestions, marksForCorrect, negativeMarks]);
 
-
-  const handleNext = () => {
-    if (step === 1 && !testType) {
-        toast({ variant: 'destructive', title: "Please select a test type."});
-        return;
-    }
-    if (step === 2 && (testType === 'subject_wise' || testType === 'chapter_wise')) {
-        if (testType === 'subject_wise' && selectedSubjects.length === 0) {
-            toast({ variant: 'destructive', title: "Please select at least one subject."});
-            return;
-        }
-        if (testType === 'chapter_wise' && selectedChapters.length === 0) {
-            toast({ variant: 'destructive', title: "Please select at least one chapter."});
-            return;
-        }
-    }
-    setStep(step + 1);
-  };
-  
-  const handleBack = () => {
-     if (step > 1 && !existingTest) {
-        setStep(step - 1);
-     }
-  }
 
   const handleSave = async () => {
     if (!user || !testType || !testName || !testDate) {
@@ -372,9 +347,10 @@ export function AddTestDialog({
                     </div>
                      <div className="space-y-2 col-span-2 sm:col-span-1">
                         <Label htmlFor="test-category">Category (Optional)</Label>
-                        <Select value={categoryId} onValueChange={setCategoryId}>
+                        <Select value={categoryId} onValueChange={(value) => setCategoryId(value === "none" ? undefined : value)}>
                           <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
                             {categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                           </SelectContent>
                         </Select>
@@ -482,6 +458,30 @@ export function AddTestDialog({
     return `Log ${testType?.replace(/_/g, ' ')} Test`;
   }
   
+  const handleNext = () => {
+    if (step === 1 && !testType) {
+        toast({ variant: 'destructive', title: "Please select a test type."});
+        return;
+    }
+    if (step === 2 && (testType === 'subject_wise' || testType === 'chapter_wise')) {
+        if (testType === 'subject_wise' && selectedSubjects.length === 0) {
+            toast({ variant: 'destructive', title: "Please select at least one subject."});
+            return;
+        }
+        if (testType === 'chapter_wise' && selectedChapters.length === 0) {
+            toast({ variant: 'destructive', title: "Please select at least one chapter."});
+            return;
+        }
+    }
+    setStep(step + 1);
+  };
+  
+  const handleBack = () => {
+     if (step > 1 && !existingTest) {
+        setStep(step - 1);
+     }
+  }
+
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
@@ -585,3 +585,5 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
     </Popover>
   );
 }
+
+    
