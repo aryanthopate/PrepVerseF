@@ -362,7 +362,7 @@ const SidebarHeader = React.forwardRef<
       className={cn("flex flex-col", className)}
       {...props}
     >
-      <div className="flex h-16 items-center p-2">{children}</div>
+      <div className="flex h-16 items-center justify-center p-2">{children}</div>
       <Separator className="my-1 bg-sidebar-border" />
     </div>
   );
