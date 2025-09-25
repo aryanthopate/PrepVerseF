@@ -165,20 +165,25 @@ export function AddTestDialog({
     const regex = allowDecimal ? /[^0-9.]/g : /[^0-9]/g;
     setter(value.replace(regex, ''));
   };
+  
+    useEffect(() => {
+        const numCorrect = parseInt(correctQuestions, 10);
+        const numIncorrect = parseInt(incorrectQuestions, 10);
+        const numUnattempted = parseInt(unattemptedQuestions, 10);
+        const numTotal = numCorrect + numIncorrect + numUnattempted;
 
-  useEffect(() => {
-    const correct = parseFloat(correctQuestions);
-    const incorrect = parseFloat(incorrectQuestions);
-    const marksCorrect = parseFloat(marksForCorrect);
-    const marksIncorrect = parseFloat(negativeMarks);
+        if (!isNaN(numCorrect) && !isNaN(numIncorrect) && !isNaN(numUnattempted)) {
+            const marksCorrect = parseFloat(marksForCorrect);
+            const marksIncorrect = parseFloat(negativeMarks);
 
-    if (!isNaN(correct) && !isNaN(incorrect) && !isNaN(marksCorrect) && !isNaN(marksIncorrect)) {
-        const score = (correct * marksCorrect) - (incorrect * marksIncorrect);
-        setTotalScore(score.toFixed(2));
-    } else {
-        setTotalScore('');
-    }
-  }, [correctQuestions, incorrectQuestions, marksForCorrect, negativeMarks]);
+            if (!isNaN(marksCorrect) && !isNaN(marksIncorrect)) {
+                const score = (numCorrect * marksCorrect) - (numIncorrect * marksIncorrect);
+                setTotalScore(score.toFixed(2));
+            } else {
+                setTotalScore('');
+            }
+        }
+    }, [correctQuestions, incorrectQuestions, unattemptedQuestions, marksForCorrect, negativeMarks]);
 
   const handleNext = () => {
     if (step === 1 && !testType) {
