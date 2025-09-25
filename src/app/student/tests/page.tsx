@@ -78,19 +78,10 @@ export default function TestsPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [subjectsRes, chaptersRes, testsRes, categoriesRes] = await Promise.all([
-        supabase.from('subjects').select('*').eq('user_id', user.id),
-        supabase.from('chapters').select('*').eq('user_id', user.id),
-        supabase.from('test_results').select('*, category:test_categories(id, name)').eq('user_id', user.id).order('test_date', { ascending: false }),
-        supabase.from('test_categories').select('*').eq('user_id', user.id).order('name', { ascending: true })
-      ]);
-
-      if (subjectsRes.error) throw subjectsRes.error;
-      if (chaptersRes.error) throw chaptersRes.error;
-      if (testsRes.error) throw testsRes.error;
-      if (categoriesRes.error) throw categoriesRes.error;
+      const { data, error } = await supabase.rpc('get_test_analytics_data', { p_user_id: user.id });
+      if (error) throw error;
       
-      const testData = (testsRes.data || []).map(t => {
+      const testData = (data.tests || []).map((t: any) => {
         const category = Array.isArray(t.category) ? t.category[0] : t.category;
         return {
           ...t,
@@ -100,10 +91,10 @@ export default function TestsPage() {
       });
 
       setData({
-        subjects: subjectsRes.data || [],
-        chapters: chaptersRes.data || [],
+        subjects: data.subjects || [],
+        chapters: data.chapters || [],
         tests: testData as TestResult[],
-        categories: categoriesRes.data || [],
+        categories: data.categories || [],
       });
 
     } catch (error: any) {
@@ -132,16 +123,13 @@ export default function TestsPage() {
   const handleDelete = async (testId: number) => {
     if(!confirm('Are you sure you want to delete this test result?')) return;
     
-    const originalTests = data?.tests;
-    setData(prevData => prevData ? ({ ...prevData, tests: prevData.tests.filter(t => t.id !== testId) }) : null);
-
     const { error } = await supabase.from('test_results').delete().eq('id', testId);
 
     if (error) {
       toast({ variant: 'destructive', title: 'Error', description: `Failed to delete test. ${error.message}` });
-      setData(prevData => prevData ? ({...prevData, tests: originalTests || []}) : null); // Revert
     } else {
       toast({ title: 'Test Result Deleted' });
+      fetchData(); // Refetch data on success
     }
   };
 
@@ -247,7 +235,7 @@ export default function TestsPage() {
         toast({ variant: 'destructive', title: 'Error', description: error.message });
     } else {
         toast({ title: 'Category Added' });
-        setData(prev => prev ? ({ ...prev, categories: [...prev.categories, newCategory].sort((a,b) => a.name.localeCompare(b.name))}) : null);
+        fetchData();
         setNewCategoryName('');
         setAddCategoryOpen(false);
     }
@@ -256,29 +244,12 @@ export default function TestsPage() {
   const handleDeleteCategory = async (categoryToDelete: TestCategory) => {
     if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete.name}" category? This will remove it from all associated tests.`)) return;
 
-    const originalData = data;
-    // Optimistic update in the UI
-    setData(prev => {
-        if (!prev) return null;
-        return {
-            ...prev,
-            categories: prev.categories.filter(c => c.id !== categoryToDelete.id),
-            tests: prev.tests.map(t => 
-                t.category_id === categoryToDelete.id 
-                ? { ...t, category_id: null, category: null } 
-                : t
-            ),
-        };
-    });
-
     const { error } = await supabase.from('test_categories').delete().eq('id', categoryToDelete.id);
     
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
-        setData(originalData); // Revert on failure
     } else {
         toast({ title: 'Category Deleted' });
-        // After successful deletion, refetch to be safe
         fetchData();
     }
   };
@@ -840,3 +811,5 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+    

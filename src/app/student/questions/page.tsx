@@ -109,15 +109,12 @@ export default function QuestionsPage() {
   const handleDelete = async (logId: number) => {
     if(!confirm('Are you sure you want to delete this log?')) return;
     
-    const originalLogs = data?.logs;
-    setData(prevData => prevData ? ({ ...prevData, logs: prevData.logs.filter(l => l.id !== logId) }) : null);
-
     const { error } = await supabase.from('question_logs').delete().eq('id', logId);
     if (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete log.' });
-      setData(prevData => prevData ? ({...prevData, logs: originalLogs || []}) : null); // Revert
+      toast({ variant: 'destructive', title: 'Error', description: `Failed to delete log. ${error.message}` });
     } else {
       toast({ title: 'Log Deleted' });
+      fetchData(); // Refetch data on success
     }
   };
   
@@ -948,9 +945,5 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
-
-    
-
-    
 
     
