@@ -54,20 +54,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               email: session.user.email,
             };
             setUser(fullUser);
-
             if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
               router.push(fullUser.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
             }
           } else {
              await supabase.auth.signOut();
              setUser(null);
-             if (!pathname.startsWith('/login')) {
-                router.push('/login');
-             }
           }
         } else {
           setUser(null);
-          if (pathname.startsWith('/student') || pathname.startsWith('/parent')) {
+           if (pathname.startsWith('/student') || pathname.startsWith('/parent')) {
             router.push('/login');
           }
         }
