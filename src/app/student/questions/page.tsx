@@ -377,7 +377,7 @@ export default function QuestionsPage() {
                 <Dialog>
                     <DialogTrigger asChild>
                         <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
-                            <CardHeader className="flex flex-row items-center justify-between">
+                            <CardHeader className="flex flex-row items-start justify-between">
                             <div>
                                 <CardTitle>Daily Stats</CardTitle>
                                 <CardDescription>
