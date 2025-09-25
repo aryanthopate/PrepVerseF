@@ -59,10 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (session) {
-          const fetchedUser = await fetchUserProfile(session.user);
-          if (event === 'SIGNED_IN' && fetchedUser) {
-             router.push(fetchedUser.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
-          }
+          await fetchUserProfile(session.user);
         } else if (event === 'SIGNED_OUT') {
           setUser(null);
           router.push('/login');
