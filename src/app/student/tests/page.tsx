@@ -158,7 +158,7 @@ export default function TestsPage() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     
-    const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled') || [];
+    const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled').sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()) || [];
     const completed = data?.tests.filter(t => t.status === 'completed') || [];
 
     return { scheduledTests: scheduled, completedTests: completed };
@@ -253,22 +253,40 @@ export default function TestsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Scheduled Tests</CardTitle>
-              <CardDescription>These are your upcoming tests. Click to enter marks after you take them.</CardDescription>
+              <CardDescription>These are your upcoming tests. Click a test to enter marks after you take it.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
-                  <Card key={test.id} className="hover:bg-muted/50 cursor-pointer transition-colors" onClick={() => handleUpdateScheduledTest(test)}>
-                    <CardHeader>
-                      <CardTitle className="text-lg">{test.name}</CardTitle>
-                      <CardDescription>
-                        Scheduled for: {new Date(test.test_date).toLocaleDateString()}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex items-center justify-between text-sm text-primary font-medium">
-                       <span>Ready to Enter Marks</span>
-                       <ArrowRight className="h-4 w-4" />
-                    </CardContent>
+                  <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
+                    <div className="flex-grow cursor-pointer" onClick={() => handleUpdateScheduledTest(test)}>
+                      <CardHeader className='flex flex-row items-start justify-between'>
+                        <div>
+                          <CardTitle className="text-lg">{test.name}</CardTitle>
+                          <CardDescription>
+                            Scheduled for: {new Date(test.test_date).toLocaleDateString()}
+                          </CardDescription>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="flex items-center justify-between text-sm text-primary font-medium">
+                        <span>Ready to Enter Marks</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </CardContent>
+                    </div>
+                    <div className="p-2 border-t flex justify-end">
+                       <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(test.id);
+                          }}
+                        >
+                          <Trash className="h-4 w-4" />
+                          <span className="sr-only">Delete scheduled test</span>
+                        </Button>
+                    </div>
                   </Card>
                 ))}
               </div>
