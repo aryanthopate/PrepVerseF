@@ -411,20 +411,14 @@ export default function QuestionsPage() {
                             <DialogTitle>Total Questions Breakdown</DialogTitle>
                             <DialogDescription>A complete history of all questions you've logged.</DialogDescription>
                         </DialogHeader>
-                        <div className="flex justify-end">
-                            {Object.keys(totalBreakdown).length > 0 &&
+                        <div className="flex justify-end -mb-4">
+                            {Object.keys(totalBreakdown).length > 0 && totalBreakdownAccordionState.length > 0 &&
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => {
-                                        if (totalBreakdownAccordionState.length > 0) {
-                                            setTotalBreakdownAccordionState([]);
-                                        } else {
-                                            setTotalBreakdownAccordionState(Object.values(totalBreakdown).map(v => `total-subject-${v.id}`));
-                                        }
-                                    }}
+                                    onClick={() => setTotalBreakdownAccordionState([]) }
                                 >
-                                    {totalBreakdownAccordionState.length > 0 ? "Collapse All" : "Expand All"}
+                                    Collapse All
                                 </Button>
                             }
                          </div>
@@ -692,7 +686,7 @@ export default function QuestionsPage() {
                             </ResponsiveContainer>
                         </div>
                          <Separator />
-                         <div className="flex justify-end mt-2">
+                         <div className="flex justify-end mt-2 -mb-2">
                             {accordionState.length > 0 && 
                                 <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
                             }
