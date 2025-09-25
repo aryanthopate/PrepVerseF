@@ -32,6 +32,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface TestAnalyticsData {
   subjects: Subject[];
@@ -329,22 +330,22 @@ export default function TestsPage() {
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
-                    <div 
-                      className="flex-grow cursor-pointer"
+                     <div 
+                      className="flex-grow cursor-pointer p-6"
                        onClick={() => handleUpdateScheduledTest(test)}
                     >
-                      <CardHeader className='flex flex-row items-start justify-between'>
+                      <div className='flex flex-row items-start justify-between'>
                         <div>
-                          <CardTitle className="text-lg">{test.name}</CardTitle>
-                          <CardDescription>
+                          <p className="text-lg font-semibold">{test.name}</p>
+                          <p className="text-sm text-muted-foreground">
                             Scheduled for: {new Date(test.test_date).toLocaleDateString()}
-                          </CardDescription>
+                          </p>
                         </div>
-                      </CardHeader>
-                      <CardContent className="flex items-center justify-between text-sm text-primary font-medium">
+                      </div>
+                      <div className="flex items-center justify-between text-sm text-primary font-medium mt-4">
                         <span>Ready to Enter Marks</span>
                         <ArrowRight className="h-4 w-4" />
-                      </CardContent>
+                      </div>
                     </div>
                     <div className="p-2 border-t flex justify-end">
                        <Button 
@@ -572,70 +573,72 @@ export default function TestsPage() {
                     Here's a performance breakdown for all tests in the "{analyzingCategory}" category.
                   </DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-6 py-4">
-                  <div className="grid gap-4 md:grid-cols-3">
+                <ScrollArea className="max-h-[70vh]">
+                  <div className="grid gap-6 py-4 pr-6">
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <Card>
+                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Tests</CardTitle></CardHeader>
+                        <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.totalTests}</div></CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Average Score</CardTitle></CardHeader>
+                        <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.avgScore.toFixed(2)}%</div></CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle></CardHeader>
+                        <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.accuracy.toFixed(2)}%</div></CardContent>
+                      </Card>
+                    </div>
                     <Card>
-                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Tests</CardTitle></CardHeader>
-                      <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.totalTests}</div></CardContent>
+                      <CardHeader>
+                        <CardTitle className="text-base">Score Over Time</CardTitle>
+                      </CardHeader>
+                      <CardContent className="h-[200px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={categoryAnalysisData.scoreOverTime}>
+                              <defs>
+                                  <linearGradient id="catScoreGradient" x1="0" y1="0" x2="0" y2="1">
+                                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                  </linearGradient>
+                              </defs>
+                              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
+                              <Tooltip 
+                                contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                                formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
+                              />
+                              <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#catScoreGradient)" />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </CardContent>
                     </Card>
-                     <Card>
-                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Average Score</CardTitle></CardHeader>
-                      <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.avgScore.toFixed(2)}%</div></CardContent>
-                    </Card>
-                     <Card>
-                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle></CardHeader>
-                      <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.accuracy.toFixed(2)}%</div></CardContent>
+                    <Card>
+                      <CardHeader><CardTitle className="text-base">Tests in this Category</CardTitle></CardHeader>
+                      <CardContent>
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Test Name</TableHead>
+                              <TableHead>Date</TableHead>
+                              <TableHead className="text-right">Score</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {categoryAnalysisData.tests.map(test => (
+                              <TableRow key={test.id}>
+                                <TableCell className="font-medium">{test.name}</TableCell>
+                                <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
+                                <TableCell className="text-right">{test.total_marks_obtained}/{test.total_marks}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </CardContent>
                     </Card>
                   </div>
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-base">Score Over Time</CardTitle>
-                    </CardHeader>
-                    <CardContent className="h-[200px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                         <AreaChart data={categoryAnalysisData.scoreOverTime}>
-                            <defs>
-                                <linearGradient id="catScoreGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
-                                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                                </linearGradient>
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
-                            <Tooltip 
-                              contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
-                              formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
-                            />
-                            <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#catScoreGradient)" />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader><CardTitle className="text-base">Tests in this Category</CardTitle></CardHeader>
-                    <CardContent>
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Test Name</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead className="text-right">Score</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {categoryAnalysisData.tests.map(test => (
-                            <TableRow key={test.id}>
-                              <TableCell className="font-medium">{test.name}</TableCell>
-                              <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
-                              <TableCell className="text-right">{test.total_marks_obtained}/{test.total_marks}</TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </CardContent>
-                  </Card>
-                </div>
+                </ScrollArea>
               </DialogContent>
             )}
         </Dialog>
