@@ -582,8 +582,8 @@ export default function QuestionsPage() {
                     </CardContent>
                 </Card>
                  <Card className="xl:col-span-2">
-                    <CardHeader className="flex flex-row items-start justify-between">
-                      <div>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                      <div className="flex-1">
                         <CardTitle>Accuracy Breakdown</CardTitle>
                         <CardDescription>A quick look at your accuracy.</CardDescription>
                       </div>
@@ -898,3 +898,5 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    
