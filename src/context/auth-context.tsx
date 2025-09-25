@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase-client';
 import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
 
@@ -31,57 +31,55 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    const getSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        await fetchUserProfile(session.user);
-      } else {
-        setLoading(false);
-      }
-    };
-    getSession();
-
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        setLoading(true);
         if (session) {
-          await fetchUserProfile(session.user);
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('id, name, role, email, avatar_url')
+            .eq('id', session.user.id)
+            .single();
+
+          if (profile) {
+            const fullUser: User = {
+              ...session.user,
+              id: profile.id,
+              name: profile.name,
+              role: profile.role,
+              photoURL: profile.avatar_url,
+              email: session.user.email,
+            };
+            setUser(fullUser);
+
+            if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
+              router.push(fullUser.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
+            }
+          } else {
+             await supabase.auth.signOut();
+             setUser(null);
+             if (!pathname.startsWith('/login')) {
+                router.push('/login');
+             }
+          }
         } else {
           setUser(null);
-          setLoading(false);
-          router.push('/login');
+          if (pathname.startsWith('/student') || pathname.startsWith('/parent')) {
+            router.push('/login');
+          }
         }
+        setLoading(false);
       }
     );
 
     return () => {
       authListener?.subscription.unsubscribe();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [router, pathname]);
 
-  async function fetchUserProfile(supabaseUser: SupabaseUser) {
-    const { data: profile, error } = await supabase
-      .from('profiles')
-      .select('id, name, role, email, avatar_url')
-      .eq('id', supabaseUser.id)
-      .single();
-
-    if (error && error.code !== 'PGRST116') { // PGRST116: row not found
-        console.error('Error fetching profile:', error);
-        setUser(null);
-    } else if (profile) {
-      setUser({
-        ...supabaseUser,
-        id: profile.id,
-        name: profile.name,
-        role: profile.role,
-        photoURL: profile.avatar_url,
-      });
-    }
-    setLoading(false);
-  }
 
   const login = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -89,14 +87,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (data.user) {
         const { data: profile } = await supabase
         .from('profiles')
-        .select('role, name')
+        .select('role')
         .eq('id', data.user.id)
         .single();
         if (profile) {
             return { role: profile.role as 'student' | 'parent' };
         }
     }
-    throw new Error("User data not found.");
+    throw new Error("User profile not found.");
   };
 
   const signup = async (email: string, password: string, firstName: string, lastName: string, role: 'student' | 'parent') => {
@@ -112,14 +110,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     if (error) throw error;
-
-    // The database trigger 'on_auth_user_created' now handles all profile and student key creation.
-    // The client-side code no longer needs to perform any inserts or updates after sign-up.
   };
 
   const logout = async () => {
     await supabase.auth.signOut();
-    setUser(null);
     router.push('/login');
   };
 
@@ -174,7 +168,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey }}>
-      {!loading && children}
+      {loading ? null : children}
     </AuthContext.Provider>
   );
 };
