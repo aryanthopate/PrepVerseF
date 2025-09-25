@@ -258,6 +258,34 @@ export default function QuestionsPage() {
     
     return { total, correct, incorrect, accuracy, breakdown };
   }, [data?.logs, selectedDate, chapterMap, subjectMap]);
+  
+  const totalBreakdown = useMemo(() => {
+    if (!data) return {};
+    
+    return data.subjects.reduce((acc, subject) => {
+        const subjectChapters = data.chapters.filter(c => c.subject_id === subject.id);
+        
+        const chaptersData = subjectChapters.map(chapter => {
+            const chapterLogs = data.logs.filter(l => l.chapter_id === chapter.id);
+            return {
+                name: chapter.name,
+                total: chapterLogs.reduce((s, l) => s + l.total_questions, 0),
+                correct: chapterLogs.reduce((s, l) => s + l.correct_questions, 0),
+                incorrect: chapterLogs.reduce((s, l) => s + l.incorrect_questions, 0),
+            };
+        }).filter(c => c.total > 0);
+
+        if (chaptersData.length > 0) {
+            acc[subject.name] = {
+                total: chaptersData.reduce((s, c) => s + c.total, 0),
+                chapters: chaptersData,
+            };
+        }
+
+        return acc;
+    }, {} as Record<string, { total: number, chapters: { name: string; total: number; correct: number; incorrect: number; }[] }>);
+  }, [data]);
+
 
   const analytics = useMemo(() => {
     if (!data) return null;
@@ -367,10 +395,56 @@ export default function QuestionsPage() {
         ) : (
           <>
             <div className="grid gap-4 md:grid-cols-3">
-                <Card>
-                    <CardHeader><CardTitle>Total Questions Solved</CardTitle><CardDescription>Your entire question-solving history.</CardDescription></CardHeader>
-                    <CardContent><p className="text-3xl font-bold">{analytics?.totalQuestions.toLocaleString()}</p></CardContent>
-                </Card>
+                <Dialog>
+                    <DialogTrigger asChild>
+                         <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
+                            <CardHeader><CardTitle>Total Questions Solved</CardTitle><CardDescription>Your entire question-solving history.</CardDescription></CardHeader>
+                            <CardContent><p className="text-3xl font-bold">{analytics?.totalQuestions.toLocaleString()}</p></CardContent>
+                        </Card>
+                    </DialogTrigger>
+                     <DialogContent className="max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Total Questions Breakdown</DialogTitle>
+                            <DialogDescription>A complete history of all questions you've logged.</DialogDescription>
+                        </DialogHeader>
+                        <ScrollArea className="max-h-[60vh]">
+                          <div className="py-4 pr-6">
+                            {Object.keys(totalBreakdown).length > 0 ? (
+                                <Accordion type="multiple" defaultValue={Object.keys(totalBreakdown)}>
+                                {Object.entries(totalBreakdown).map(([subject, details]) => (
+                                    <AccordionItem value={subject} key={subject}>
+                                        <AccordionTrigger>
+                                            <div className="flex justify-between w-full pr-4">
+                                                <span className='font-bold'>{subject}</span>
+                                                <span className="text-muted-foreground">{details.total} Questions</span>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent>
+                                            <div className="space-y-2 pl-4">
+                                            {details.chapters.map((stats, index) => (
+                                                <div key={index} className="p-2 rounded-md bg-muted/50">
+                                                    <p className='font-semibold'>{stats.name}</p>
+                                                    <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1 mt-1">
+                                                        <span>Total: {stats.total}</span>
+                                                        <span className="text-green-500">Correct: {stats.correct}</span>
+                                                        <span className="text-red-500">Incorrect: {stats.incorrect}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                                </Accordion>
+                            ) : (
+                                <div className='text-center text-muted-foreground py-10'>
+                                    <p>No questions have been logged yet.</p>
+                                </div>
+                            )}
+                          </div>
+                        </ScrollArea>
+                    </DialogContent>
+                </Dialog>
                  <Card>
                     <CardHeader><CardTitle>Overall Accuracy</CardTitle><CardDescription>Your accuracy across all subjects.</CardDescription></CardHeader>
                     <CardContent><p className="text-3xl font-bold">{accuracyAnalytics.accuracyPercentage.toFixed(1)}%</p></CardContent>
@@ -391,7 +465,7 @@ export default function QuestionsPage() {
                                             <CalendarIcon className="h-4 w-4" />
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" onClick={(e) => e.stopPropagation()}>
+                                    <PopoverContent className="w-auto p-0" align="end" onClick={(e) => e.stopPropagation()}>
                                     <Calendar
                                         mode="single"
                                         selected={selectedDate}
@@ -581,10 +655,10 @@ export default function QuestionsPage() {
                         </div>
                     </CardHeader>
                     <CardContent>
-                       <TabsContent value="subject" className="space-y-4">
-                        <div className="h-48 pr-6">
+                       <TabsContent value="subject">
+                         <div className="h-48 pr-6 mb-4">
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart layout="vertical" data={analytics?.bySubject.slice().reverse()}>
+                                <BarChart layout="vertical" data={analytics?.bySubject.slice().reverse()} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
                                     <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                                     <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={80} />
@@ -597,13 +671,13 @@ export default function QuestionsPage() {
                             </ResponsiveContainer>
                         </div>
                          <Separator />
-                         <div className="flex justify-end -mt-4">
+                         <div className="flex justify-end mt-2">
                             {accordionState.length > 0 && 
                                 <Button variant="ghost" size="sm" onClick={() => setAccordionState([])}>Collapse All</Button>
                             }
                          </div>
-                         <ScrollArea className="h-auto">
-                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full">
+                         <ScrollArea className="h-auto max-h-96">
+                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full pr-6">
                               {analytics?.bySubject.map(subject => (
                                 <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0">
                                   <AccordionTrigger className="text-base font-medium hover:no-underline p-4 rounded-lg hover:bg-muted/50 data-[state=open]:bg-muted/50">
@@ -634,7 +708,7 @@ export default function QuestionsPage() {
                             {analytics?.topChapters.map(({name, count}, index) => (
                                 <div key={name} className="flex justify-between items-center p-3 rounded-md hover:bg-muted/50">
                                     <div className="flex items-center gap-4">
-                                        <span className="text-muted-foreground font-mono text-sm">{index + 1}.</span>
+                                        <span className="text-muted-foreground font-mono text-sm w-6 text-center">{index + 1}.</span>
                                         <p className="text-sm font-medium">{name}</p>
                                     </div>
                                     <p className="text-sm font-semibold">{count.toLocaleString()} Qs</p>
