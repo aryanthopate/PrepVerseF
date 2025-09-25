@@ -33,21 +33,28 @@ export default function SignUp() {
     e.preventDefault();
     if (password !== confirmPassword) {
       setError("Passwords do not match");
+      toast({
+        variant: "destructive",
+        title: "Passwords do not match",
+      });
       return;
     }
+    setError(null);
     try {
       await signup(email, password, firstName, lastName, role);
       toast({
         title: "Account created!",
-        description: "You have been successfully signed up.",
+        description: "Please check your email to verify your account.",
       });
-      router.push(role === "student" ? "/student/dashboard" : "/parent/dashboard");
+      // Redirecting to a page that tells user to check email
+      router.push("/login");
     } catch (err: any) {
-      setError(err.message);
+      console.error(err);
+      setError(err.message || 'An unexpected error occurred.');
       toast({
         variant: "destructive",
         title: "Uh oh! Something went wrong.",
-        description: err.message,
+        description: err.message || 'Sign up failed.',
       });
     }
   };

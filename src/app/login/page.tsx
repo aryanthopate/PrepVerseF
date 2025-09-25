@@ -26,6 +26,7 @@ export default function Login() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
       const { role } = await login(email, password);
       toast({
@@ -34,11 +35,12 @@ export default function Login() {
       });
       router.push(role === "student" ? "/student/dashboard" : "/parent/dashboard");
     } catch (err: any) {
-      setError(err.message);
+      console.error(err);
+      setError(err.message || 'An unexpected error occurred.');
       toast({
         variant: "destructive",
         title: "Uh oh! Something went wrong.",
-        description: err.message,
+        description: err.message || 'Login failed.',
       });
     }
   };
