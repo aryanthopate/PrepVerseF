@@ -34,8 +34,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogDescription,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 
@@ -346,7 +346,7 @@ export default function QuestionsPage() {
   if (loading) {
     return (
         <DashboardLayout userRole="student">
-             <div className="space-y-4">
+             <div className="space-y-4 mt-4">
                 <Skeleton className="h-10 w-48" />
                 <div className="grid gap-4 md:grid-cols-3">
                     <Skeleton className="h-28" />
@@ -371,9 +371,12 @@ export default function QuestionsPage() {
 
   return (
     <DashboardLayout userRole="student">
-       <div className="grid gap-6">
-        <div className="flex justify-between items-center">
-            <h1 className="text-3xl font-bold tracking-tight">Daily Question Log</h1>
+       <Card className="mt-4">
+        <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-3xl font-bold tracking-tight">Daily Question Log</CardTitle>
+              <CardDescription>Track and analyze your question-solving habits to improve your performance.</CardDescription>
+            </div>
             <LogQuestionsDialog 
                 subjects={data.subjects} 
                 chapters={data.chapters}
@@ -383,8 +386,8 @@ export default function QuestionsPage() {
                 existingLog={editingLog}
                 setEditingLog={setEditingLog}
             />
-        </div>
-
+        </CardHeader>
+        <CardContent className="grid gap-6">
         {data.logs.length === 0 ? (
             <Card>
                 <CardHeader>
@@ -434,19 +437,20 @@ export default function QuestionsPage() {
                         <ScrollArea className="max-h-[60vh]">
                           <div className="py-4 pr-6">
                             {Object.keys(totalBreakdown).length > 0 ? (
-                                <Accordion type="multiple" value={totalBreakdownAccordionState} onValueChange={setTotalBreakdownAccordionState}>
+                                <Accordion type="multiple" value={totalBreakdownAccordionState} onValueChange={setTotalBreakdownAccordionState} className="w-full space-y-2">
                                 {Object.entries(totalBreakdown).map(([subject, details]) => (
-                                    <AccordionItem value={`total-subject-${details.id}`} key={`total-subject-${details.id}`}>
-                                        <AccordionTrigger>
-                                            <div className="flex justify-between w-full pr-4">
+                                    <AccordionItem value={`total-subject-${details.id}`} key={`total-subject-${details.id}`} className="border-b-0">
+                                      <div className="p-4 rounded-lg bg-muted/30">
+                                        <AccordionTrigger className="p-0 hover:no-underline">
+                                            <div className="flex justify-between w-full">
                                                 <span className='font-bold'>{subject}</span>
                                                 <span className="text-muted-foreground">{details.total} Questions</span>
                                             </div>
                                         </AccordionTrigger>
-                                        <AccordionContent>
-                                            <div className="space-y-2 pl-4">
+                                        <AccordionContent className="pt-4">
+                                            <div className="space-y-2 pl-4 border-l-2">
                                             {details.chapters.map((stats, index) => (
-                                                <div key={index} className="p-2 rounded-md bg-muted/50">
+                                                <div key={index} className="p-2 rounded-md bg-background">
                                                     <p className='font-semibold'>{stats.name}</p>
                                                     <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1 mt-1">
                                                         <span>Total: {stats.total}</span>
@@ -457,6 +461,7 @@ export default function QuestionsPage() {
                                             ))}
                                             </div>
                                         </AccordionContent>
+                                      </div>
                                     </AccordionItem>
                                 ))}
                                 </Accordion>
@@ -518,14 +523,15 @@ export default function QuestionsPage() {
                         <ScrollArea className="max-h-[60vh]">
                           <div className="py-4 pr-6">
                             {Object.keys(dailyStats.breakdown).length > 0 ? (
-                                <Accordion type="multiple" defaultValue={Object.keys(dailyStats.breakdown)}>
+                                <Accordion type="multiple" defaultValue={Object.keys(dailyStats.breakdown)} className="w-full space-y-2">
                                 {Object.entries(dailyStats.breakdown).map(([subject, details]) => (
-                                    <AccordionItem value={subject} key={subject}>
-                                        <AccordionTrigger className='font-bold'>{subject} ({details.total} Qs)</AccordionTrigger>
-                                        <AccordionContent>
-                                            <div className="space-y-2 pl-4">
+                                    <AccordionItem value={subject} key={subject} className="border-b-0">
+                                      <div className="p-4 rounded-lg bg-muted/30">
+                                        <AccordionTrigger className="p-0 hover:no-underline font-bold">{subject} ({details.total} Qs)</AccordionTrigger>
+                                        <AccordionContent className="pt-4">
+                                            <div className="space-y-2 pl-4 border-l-2">
                                             {Object.entries(details.chapters).map(([chapter, stats]) => (
-                                                <div key={chapter} className="p-2 rounded-md bg-muted/50">
+                                                <div key={chapter} className="p-2 rounded-md bg-background">
                                                     <p className='font-semibold'>{chapter}</p>
                                                     <div className="text-xs text-muted-foreground grid grid-cols-3 gap-1 mt-1">
                                                         <span>Total: {stats.total}</span>
@@ -536,6 +542,7 @@ export default function QuestionsPage() {
                                             ))}
                                             </div>
                                         </AccordionContent>
+                                      </div>
                                     </AccordionItem>
                                 ))}
                                 </Accordion>
@@ -697,18 +704,18 @@ export default function QuestionsPage() {
                             }
                          </div>
                          <ScrollArea className="max-h-96">
-                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full pr-6">
+                            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full pr-6 space-y-1">
                               {analytics?.bySubject.map(subject => (
-                                <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0">
-                                  <AccordionTrigger className="text-base font-medium hover:no-underline p-4 rounded-lg hover:bg-muted/50 data-[state=open]:bg-muted/50">
+                                <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0 rounded-lg bg-muted/30 px-4">
+                                  <AccordionTrigger className="text-base font-medium hover:no-underline py-3">
                                     <div className="flex items-center gap-4">
                                       {accordionState.includes(`subject-${subject.id}`) ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                                       <span>{subject.name}</span>
                                     </div>
                                     <span className="text-lg font-semibold">{subject.total.toLocaleString()} Qs</span>
                                   </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="pl-8 pr-4 py-2 space-y-2 border-l ml-6">
+                                  <AccordionContent className="pb-2">
+                                    <div className="pl-8 pr-4 py-2 space-y-2 border-l ml-[7px]">
                                       {subject.chapters.map(chapter => (
                                         <div key={chapter.id} className="flex justify-between items-center text-sm">
                                           <span className="text-muted-foreground">{chapter.name}</span>
@@ -884,7 +891,8 @@ export default function QuestionsPage() {
             </Card>
           </>
         )}
-      </div>
+      </CardContent>
+    </Card>
     </DashboardLayout>
   );
 }
