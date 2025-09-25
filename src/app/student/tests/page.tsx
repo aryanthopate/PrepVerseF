@@ -551,7 +551,7 @@ export default function TestsPage() {
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
                 <DialogTrigger asChild>
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
                       <PlusCircle className="h-4 w-4 mr-2" />
                       Add Category
                   </Button>
@@ -574,7 +574,13 @@ export default function TestsPage() {
                 {data.categories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
             </CardContent>
           </Card>
-          <DialogContent className="max-w-2xl" onOpenChange={ (open) => !open && setNewCategoryName('')}>
+          <DialogContent className="max-w-2xl" onOpenChange={ (open) => {
+            if (!open) {
+                setNewCategoryName('');
+                setAnalyzingCategory(null);
+                setAddCategoryOpen(false);
+            }
+          }}>
             {analyzingCategory ? (
                <>
                 <DialogHeader>
@@ -656,7 +662,7 @@ export default function TestsPage() {
                   )}
                 </ScrollArea>
                </>
-            ) : (
+            ) : ( isAddCategoryOpen &&
                 <>
                 <DialogHeader>
                     <DialogTitle>Add a New Category</DialogTitle>
@@ -824,3 +830,6 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
+
+
+    
