@@ -34,13 +34,15 @@ import { cn } from '@/lib/utils';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Badge } from './ui/badge';
 import { Switch } from './ui/switch';
+import { TestCategory } from '@/app/student/tests/page';
 
 
 export interface TestResult {
     id: number;
     user_id: string;
     name: string;
-    category?: string | null;
+    category_id?: number | null;
+    category?: { id: number; name: string; } | null;
     test_date: string;
     test_type: 'full_syllabus' | 'partial_syllabus' | 'subject_wise' | 'chapter_wise';
     subjects?: number[];
@@ -58,12 +60,12 @@ export interface TestResult {
 interface AddTestDialogProps {
     subjects: Subject[];
     chapters: Chapter[];
+    categories: TestCategory[];
     onTestSaved: () => void;
     isOpen: boolean;
     setIsOpen: (isOpen: boolean) => void;
     existingTest: TestResult | null;
     setEditingTest: (test: TestResult | null) => void;
-    allTests: TestResult[];
 }
 
 type TestType = 'full_syllabus' | 'partial_syllabus' | 'subject_wise' | 'chapter_wise';
@@ -78,12 +80,12 @@ const testTypeDescriptions = {
 export function AddTestDialog({ 
     subjects, 
     chapters, 
+    categories,
     onTestSaved,
     isOpen,
     setIsOpen,
     existingTest,
-    setEditingTest,
-    allTests
+    setEditingTest
 }: AddTestDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -92,7 +94,7 @@ export function AddTestDialog({
   const [step, setStep] = useState(1);
   const [testType, setTestType] = useState<TestType | null>(null);
   const [testName, setTestName] = useState('');
-  const [category, setCategory] = useState('');
+  const [categoryId, setCategoryId] = useState<string>('');
   const [testDate, setTestDate] = useState<Date | undefined>(new Date());
   
   const [selectedSubjects, setSelectedSubjects] = useState<number[]>([]);
@@ -112,17 +114,12 @@ export function AddTestDialog({
   const [isScheduled, setIsScheduled] = useState(false);
   const [isUpdatingScheduled, setIsUpdatingScheduled] = useState(false);
   
-  const existingCategories = useMemo(() => {
-      if (!allTests) return [];
-      const categories = allTests.map(t => t.category).filter((c): c is string => !!c);
-      return [...new Set(categories)];
-  }, [allTests]);
 
   const resetState = () => {
     setStep(1);
     setTestType(null);
     setTestName('');
-    setCategory('');
+    setCategoryId('');
     setTestDate(new Date());
     setSelectedSubjects([]);
     setSelectedChapters([]);
@@ -144,7 +141,7 @@ export function AddTestDialog({
           setIsUpdatingScheduled(existingTest.status === 'scheduled');
           setTestType(existingTest.test_type);
           setTestName(existingTest.name);
-          setCategory(existingTest.category || '');
+          setCategoryId(existingTest.category_id ? String(existingTest.category_id) : '');
           setTestDate(new Date(existingTest.test_date));
           setSelectedSubjects(existingTest.subjects || []);
           setSelectedChapters(existingTest.chapters || []);
@@ -270,12 +267,12 @@ export function AddTestDialog({
 
     setIsLoading(true);
 
-    let testData: Omit<TestResult, 'id' | 'user_id' | 'created_at'>;
+    let testData: Omit<TestResult, 'id' | 'user_id' | 'created_at' | 'category'>;
 
     if (isScheduled && !isUpdatingScheduled) {
         testData = {
             name: testName,
-            category: category || null,
+            category_id: categoryId ? Number(categoryId) : null,
             test_date: testDate.toISOString(),
             test_type: testType,
             subjects: selectedSubjects,
@@ -303,7 +300,7 @@ export function AddTestDialog({
 
         testData = {
             name: testName,
-            category: category || null,
+            category_id: categoryId ? Number(categoryId) : null,
             test_date: testDate.toISOString(),
             test_type: testType,
             subjects: selectedSubjects,
@@ -375,7 +372,13 @@ export function AddTestDialog({
                     </div>
                      <div className="space-y-2 col-span-2 sm:col-span-1">
                         <Label htmlFor="test-category">Category (Optional)</Label>
-                        <CategoryCombobox existingCategories={existingCategories} value={category} setValue={setCategory} />
+                        <Select value={categoryId} onValueChange={setCategoryId}>
+                          <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">None</SelectItem>
+                            {categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
                     </div>
                 </div>
                 <div className="space-y-2">
@@ -582,83 +585,4 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
       </PopoverContent>
     </Popover>
   );
-}
-
-function CategoryCombobox({
-    existingCategories,
-    value,
-    setValue
-}: {
-    existingCategories: string[];
-    value: string;
-    setValue: (value: string) => void;
-}) {
-  const [open, setOpen] = React.useState(false)
-  const [inputValue, setInputValue] = React.useState(value)
- 
-  useEffect(() => {
-    setInputValue(value);
-    setValue(value);
-  }, [value, setValue])
-
-  const handleSelect = (currentValue: string) => {
-    const newValue = currentValue === inputValue ? "" : currentValue
-    setValue(newValue)
-    setInputValue(newValue)
-    setOpen(false)
-  }
-
-  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const val = event.target.value;
-    setInputValue(val);
-    setValue(val);
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <div className="relative">
-          <Input
-            value={inputValue}
-            onChange={handleInputChange}
-            placeholder="e.g. JEE Mains"
-            className="pr-8"
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
-            onClick={() => setOpen(!open)}
-          >
-            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </div>
-      </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-        <Command>
-          <CommandInput placeholder="Search or create category..." />
-          <CommandList>
-            <CommandEmpty>No category found. Type to create one.</CommandEmpty>
-            <CommandGroup>
-              {existingCategories.map((category) => (
-                <CommandItem
-                  key={category}
-                  value={category}
-                  onSelect={handleSelect}
-                >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      value === category ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  {category}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  )
 }

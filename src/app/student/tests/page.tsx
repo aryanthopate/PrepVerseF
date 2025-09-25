@@ -33,10 +33,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
+export interface TestCategory {
+  id: number;
+  name: string;
+}
+
 interface TestAnalyticsData {
   subjects: Subject[];
   chapters: Chapter[];
   tests: TestResult[];
+  categories: TestCategory[];
 }
 
 const ACCURACY_COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))', 'hsl(var(--muted-foreground) / 0.5)'];
@@ -55,7 +61,6 @@ export default function TestsPage() {
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<TestResult | null>(null);
-  const [uniqueCategories, setUniqueCategories] = useState<string[]>([]);
   
   // Filters
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined);
@@ -66,32 +71,36 @@ export default function TestsPage() {
   const [accuracyTestId, setAccuracyTestId] = useState<string>('overall');
   const [isAddCategoryOpen, setAddCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
-  const [analyzingCategory, setAnalyzingCategory] = useState<string | null>(null);
+  const [analyzingCategory, setAnalyzingCategory] = useState<TestCategory | null>(null);
 
 
   const fetchData = async () => {
     if (!user) return;
     setLoading(true);
     try {
-      const [subjectsRes, chaptersRes, testsRes] = await Promise.all([
+      const [subjectsRes, chaptersRes, testsRes, categoriesRes] = await Promise.all([
         supabase.from('subjects').select('*').eq('user_id', user.id),
         supabase.from('chapters').select('*').eq('user_id', user.id),
-        supabase.from('test_results').select('*, category').eq('user_id', user.id).order('test_date', { ascending: false })
+        supabase.from('test_results').select('*, category_id(id, name)').eq('user_id', user.id).order('test_date', { ascending: false }),
+        supabase.from('test_categories').select('*').eq('user_id', user.id).order('name', { ascending: true })
       ]);
 
       if (subjectsRes.error) throw subjectsRes.error;
       if (chaptersRes.error) throw chaptersRes.error;
       if (testsRes.error) throw testsRes.error;
+      if (categoriesRes.error) throw categoriesRes.error;
+      
+      const testData = (testsRes.data || []).map(t => ({
+        ...t,
+        category: t.category_id // Flatten the object
+      }));
 
-      const testData = testsRes.data || [];
       setData({
         subjects: subjectsRes.data || [],
         chapters: chaptersRes.data || [],
-        tests: testData,
+        tests: testData as TestResult[],
+        categories: categoriesRes.data || [],
       });
-
-      const categories = [...new Set(testData.map(t => t.category).filter((c): c is string => !!c))];
-      setUniqueCategories(categories);
 
     } catch (error: any) {
       console.error("Error fetching test analytics:", error);
@@ -105,14 +114,6 @@ export default function TestsPage() {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
-  
-  useEffect(() => {
-    if (data?.tests) {
-        const categories = [...new Set(data.tests.map(t => t.category).filter((c): c is string => !!c))];
-        setUniqueCategories(categories);
-    }
-  }, [data?.tests]);
-
 
   const handleTestSaved = () => {
     fetchData();
@@ -183,7 +184,7 @@ export default function TestsPage() {
     }
     
     if(categoryFilter !== 'all') {
-      tests = tests.filter(test => test.category === categoryFilter);
+      tests = tests.filter(test => test.category_id === Number(categoryFilter));
     }
     
     return tests;
@@ -231,57 +232,46 @@ export default function TestsPage() {
       return { totalCorrect, totalIncorrect, totalUnattempted, overallAccuracy };
   }, [completedTests, accuracyTestId]);
 
-  const handleAddCategory = () => {
+  const handleAddCategory = async () => {
     const trimmedName = newCategoryName.trim();
-    if (!trimmedName) {
-        toast({ variant: 'destructive', title: 'Error', description: "Category name cannot be empty." });
-        return;
+    if (!trimmedName || !user) return;
+    
+    const { data: newCategory, error } = await supabase.from('test_categories').insert({ user_id: user.id, name: trimmedName }).select().single();
+    
+    if (error) {
+        toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } else {
+        toast({ title: 'Category Added' });
+        setData(prev => prev ? ({ ...prev, categories: [...prev.categories, newCategory].sort((a,b) => a.name.localeCompare(b.name))}) : null);
+        setNewCategoryName('');
+        setAddCategoryOpen(false);
     }
-    if (uniqueCategories.includes(trimmedName)) {
-        toast({ variant: 'destructive', title: 'Error', description: "This category already exists." });
-        return;
-    }
-
-    setUniqueCategories(prev => [...prev, trimmedName].sort());
-    toast({ title: 'Category Ready', description: `You can now use "${trimmedName}" when logging a new test.` });
-    setNewCategoryName('');
-    setAddCategoryOpen(false);
   };
   
-  const handleDeleteCategory = async (categoryToDelete: string) => {
-    if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete}" category? This will remove it from all associated tests.`)) return;
+  const handleDeleteCategory = async (categoryToDelete: TestCategory) => {
+    if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete.name}" category? This will remove it from all associated tests.`)) return;
 
-    const originalCategories = [...uniqueCategories];
-    setUniqueCategories(prev => prev.filter(c => c !== categoryToDelete));
-    
-    const originalTests = data?.tests;
-    setData(prevData => {
-        if (!prevData) return null;
-        return {
-            ...prevData,
-            tests: prevData.tests.map(t => t.category === categoryToDelete ? { ...t, category: null } : t),
-        }
-    });
+    setData(prev => prev ? ({ ...prev, categories: prev.categories.filter(c => c.id !== categoryToDelete.id) }) : null);
 
-    const { error } = await supabase.from('test_results').update({ category: null }).eq('user_id', user.id).eq('category', categoryToDelete);
+    const { error } = await supabase.from('test_categories').delete().eq('id', categoryToDelete.id);
     
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `Failed to delete category. ${error.message}` });
-        // Revert UI changes on failure
-        setUniqueCategories(originalCategories);
-        if (originalTests) {
-            setData(prevData => prevData ? ({ ...prevData, tests: originalTests }) : null);
-        }
+        fetchData(); // Re-fetch to restore state
     } else {
         toast({ title: 'Category Deleted' });
-        // No full fetchData() needed, UI is already updated optimistically
+        // The optimistic update is enough, but we could refetch tests if we want to see the change immediately in the history table.
+        setData(prev => prev ? ({
+            ...prev,
+            tests: prev.tests.map(t => t.category_id === categoryToDelete.id ? { ...t, category_id: null, category: null } : t),
+        }) : null);
     }
   };
 
   const categoryAnalysisData = useMemo(() => {
     if (!analyzingCategory) return null;
 
-    const categoryTests = completedTests.filter(t => t.category === analyzingCategory);
+    const categoryTests = completedTests.filter(t => t.category_id === analyzingCategory.id);
     if (categoryTests.length === 0) return null;
 
     const totalTests = categoryTests.length;
@@ -335,12 +325,12 @@ export default function TestsPage() {
             <AddTestDialog
               subjects={data.subjects}
               chapters={data.chapters}
+              categories={data.categories}
               onTestSaved={handleTestSaved}
               isOpen={isDialogOpen}
               setIsOpen={setIsDialogOpen}
               existingTest={editingTest}
               setEditingTest={setEditingTest}
-              allTests={data.tests}
             />
           </CardHeader>
         </Card>
@@ -354,12 +344,9 @@ export default function TestsPage() {
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
-                  <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
-                    <CardContent 
-                      className="flex-grow cursor-pointer p-6"
-                      onClick={() => handleUpdateScheduledTest(test)}
-                    >
-                      <div className='flex flex-row items-start justify-between'>
+                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
+                    <CardContent className="flex-grow cursor-pointer p-6" onClick={() => handleUpdateScheduledTest(test)}>
+                       <div className='flex flex-row items-start justify-between'>
                         <div>
                           <p className="text-lg font-semibold">{test.name}</p>
                           <p className="text-sm text-muted-foreground">
@@ -372,15 +359,12 @@ export default function TestsPage() {
                         <ArrowRight className="h-4 w-4" />
                       </div>
                     </CardContent>
-                    <CardFooter className="p-2 border-t flex justify-end">
+                     <CardFooter className="p-2 border-t flex justify-end">
                        <Button 
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={(e) => {
-                              e.stopPropagation();
-                              handleDelete(test.id);
-                          }}
+                          onClick={() => handleDelete(test.id)}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -566,18 +550,20 @@ export default function TestsPage() {
             <CardHeader>
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Manage & Analyze Categories</CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => setAddCategoryOpen(true)}>
-                    <PlusCircle className="h-4 w-4 mr-2" />
-                    Add Category
-                </Button>
+                <DialogTrigger asChild>
+                  <Button variant="ghost" size="sm">
+                      <PlusCircle className="h-4 w-4 mr-2" />
+                      Add Category
+                  </Button>
+                </DialogTrigger>
               </div>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
-                {uniqueCategories.map(category => (
-                    <div key={category} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
+                {data.categories.map(category => (
+                    <div key={category.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
                       <DialogTrigger asChild>
                         <button className="text-sm font-normal px-2 hover:underline" onClick={() => setAnalyzingCategory(category)}>
-                          {category}
+                          {category.name}
                         </button>
                       </DialogTrigger>
                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteCategory(category)}>
@@ -585,105 +571,111 @@ export default function TestsPage() {
                        </Button>
                     </div>
                 ))}
-                {uniqueCategories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
+                {data.categories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
             </CardContent>
           </Card>
-           {categoryAnalysisData && (
-              <DialogContent className="max-w-3xl">
+          <DialogContent className="max-w-2xl" onOpenChange={ (open) => !open && setNewCategoryName('')}>
+            {analyzingCategory ? (
+               <>
                 <DialogHeader>
-                  <DialogTitle>Analysis for Category: {analyzingCategory}</DialogTitle>
+                  <DialogTitle>Analysis for Category: {analyzingCategory.name}</DialogTitle>
                   <DialogDescription>
-                    Here's a performance breakdown for all tests in the "{analyzingCategory}" category.
+                    Here's a performance breakdown for all tests in the "{analyzingCategory.name}" category.
                   </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="max-h-[70vh]">
-                  <div className="grid gap-6 py-4 pr-6">
-                    <div className="grid gap-4 md:grid-cols-3">
+                  {categoryAnalysisData ? (
+                    <div className="grid gap-6 py-4 pr-6">
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <Card>
+                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Tests</CardTitle></CardHeader>
+                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.totalTests}</div></CardContent>
+                        </Card>
+                        <Card>
+                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Average Score</CardTitle></CardHeader>
+                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.avgScore.toFixed(2)}%</div></CardContent>
+                        </Card>
+                        <Card>
+                          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle></CardHeader>
+                          <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.accuracy.toFixed(2)}%</div></CardContent>
+                        </Card>
+                      </div>
                       <Card>
-                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Tests</CardTitle></CardHeader>
-                        <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.totalTests}</div></CardContent>
+                        <CardHeader>
+                          <CardTitle className="text-base">Score Over Time</CardTitle>
+                        </CardHeader>
+                        <CardContent className="h-[200px]">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={categoryAnalysisData.scoreOverTime}>
+                                <defs>
+                                    <linearGradient id="catScoreGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                                <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
+                                <Tooltip 
+                                  contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                                  formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
+                                />
+                                <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#catScoreGradient)" />
+                            </AreaChart>
+                          </ResponsiveContainer>
+                        </CardContent>
                       </Card>
                       <Card>
-                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Average Score</CardTitle></CardHeader>
-                        <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.avgScore.toFixed(2)}%</div></CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle></CardHeader>
-                        <CardContent><div className="text-2xl font-bold">{categoryAnalysisData.accuracy.toFixed(2)}%</div></CardContent>
+                        <CardHeader><CardTitle className="text-base">Tests in this Category</CardTitle></CardHeader>
+                        <CardContent>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Test Name</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead className="text-right">Score</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {categoryAnalysisData.tests.map(test => (
+                                <TableRow key={test.id}>
+                                  <TableCell className="font-medium">{test.name}</TableCell>
+                                  <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
+                                  <TableCell className="text-right">{test.total_marks_obtained}/{test.total_marks}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </CardContent>
                       </Card>
                     </div>
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-base">Score Over Time</CardTitle>
-                      </CardHeader>
-                      <CardContent className="h-[200px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={categoryAnalysisData.scoreOverTime}>
-                              <defs>
-                                  <linearGradient id="catScoreGradient" x1="0" y1="0" x2="0" y2="1">
-                                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
-                                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                                  </linearGradient>
-                              </defs>
-                              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} unit="%" domain={[0, 100]} />
-                              <Tooltip 
-                                contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
-                                formatter={(value, name, props) => [`${value}%`, `Score in ${props.payload.name}`]}
-                              />
-                              <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#catScoreGradient)" />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardHeader><CardTitle className="text-base">Tests in this Category</CardTitle></CardHeader>
-                      <CardContent>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Test Name</TableHead>
-                              <TableHead>Date</TableHead>
-                              <TableHead className="text-right">Score</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {categoryAnalysisData.tests.map(test => (
-                              <TableRow key={test.id}>
-                                <TableCell className="font-medium">{test.name}</TableCell>
-                                <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
-                                <TableCell className="text-right">{test.total_marks_obtained}/{test.total_marks}</TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </CardContent>
-                    </Card>
-                  </div>
+                  ) : (
+                    <div className="text-center py-10 text-muted-foreground">
+                      No completed tests found for this category.
+                    </div>
+                  )}
                 </ScrollArea>
-              </DialogContent>
+               </>
+            ) : (
+                <>
+                <DialogHeader>
+                    <DialogTitle>Add a New Category</DialogTitle>
+                    <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <Label htmlFor="new-category-name">Category Name</Label>
+                    <Input 
+                        id="new-category-name"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        placeholder="e.g., JEE Advanced"
+                    />
+                </div>
+                <DialogFooter>
+                    <Button onClick={handleAddCategory}>Add Category</Button>
+                </DialogFooter>
+              </>
             )}
-        </Dialog>
-
-        <Dialog open={isAddCategoryOpen} onOpenChange={setAddCategoryOpen}>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Add a New Category</DialogTitle>
-                  <DialogDescription>Create a new category to organize your tests (e.g., 'JEE Mains', 'Mid-term').</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                  <Label htmlFor="new-category-name">Category Name</Label>
-                  <Input 
-                      id="new-category-name"
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="e.g., JEE Advanced"
-                  />
-              </div>
-              <DialogFooter>
-                  <Button onClick={handleAddCategory}>Add</Button>
-              </DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -738,7 +730,7 @@ export default function TestsPage() {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Categories</SelectItem>
-                            {uniqueCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                            {data.categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                         </SelectContent>
                     </Select>
 
@@ -802,7 +794,7 @@ export default function TestsPage() {
                             {filteredTests.map(test => (
                                 <TableRow key={test.id}>
                                     <TableCell className="font-medium">{test.name}</TableCell>
-                                    <TableCell>{test.category || '-'}</TableCell>
+                                    <TableCell>{test.category?.name || '-'}</TableCell>
                                     <TableCell>{new Date(test.test_date).toLocaleDateString()}</TableCell>
                                     <TableCell className="capitalize">{test.test_type.replace(/_/g, ' ')}</TableCell>
                                     <TableCell>
