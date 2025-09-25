@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -397,7 +398,7 @@ export default function QuestionsPage() {
   }
 
   const accuracyChapters = data.chapters.filter(c => String(c.subject_id) === accuracySubjectId);
-  const accuracyTests = data.tests.filter(t => String(t.category_id) === accuracyCategoryId);
+  const accuracyTests = (data.tests || []).filter(t => String(t.category_id) === accuracyCategoryId);
 
   return (
     <DashboardLayout userRole="student">
@@ -947,6 +948,8 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
+
+    
 
     
 
