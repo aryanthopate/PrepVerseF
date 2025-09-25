@@ -90,10 +90,16 @@ export default function TestsPage() {
       if (testsRes.error) throw testsRes.error;
       if (categoriesRes.error) throw categoriesRes.error;
       
-      const testData = (testsRes.data || []).map(t => ({
-        ...t,
-        category: t.category_id // Flatten the object
-      }));
+      const testData = (testsRes.data || []).map(t => {
+        const category = t.category_id;
+        // Supabase with select('*, category_id(id, name)') returns `category_id` as an object
+        // if it exists, otherwise it might be null. Let's normalize it.
+        return {
+          ...t,
+          category: Array.isArray(category) ? category[0] : category,
+          category_id: (Array.isArray(category) ? category[0] : category)?.id || null
+        }
+      });
 
       setData({
         subjects: subjectsRes.data || [],
@@ -251,7 +257,15 @@ export default function TestsPage() {
   const handleDeleteCategory = async (categoryToDelete: TestCategory) => {
     if (!user || !confirm(`Are you sure you want to delete the "${categoryToDelete.name}" category? This will remove it from all associated tests.`)) return;
 
-    setData(prev => prev ? ({ ...prev, categories: prev.categories.filter(c => c.id !== categoryToDelete.id) }) : null);
+    // Optimistic update
+    setData(prev => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        categories: prev.categories.filter(c => c.id !== categoryToDelete.id),
+        tests: prev.tests.map(t => t.category_id === categoryToDelete.id ? { ...t, category_id: null, category: null } : t),
+      };
+    });
 
     const { error } = await supabase.from('test_categories').delete().eq('id', categoryToDelete.id);
     
@@ -260,11 +274,7 @@ export default function TestsPage() {
         fetchData(); // Re-fetch to restore state
     } else {
         toast({ title: 'Category Deleted' });
-        // The optimistic update is enough, but we could refetch tests if we want to see the change immediately in the history table.
-        setData(prev => prev ? ({
-            ...prev,
-            tests: prev.tests.map(t => t.category_id === categoryToDelete.id ? { ...t, category_id: null, category: null } : t),
-        }) : null);
+        // The optimistic update is enough, no need to refetch.
     }
   };
 
@@ -344,7 +354,7 @@ export default function TestsPage() {
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
-                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
+                  <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
                     <CardContent className="flex-grow cursor-pointer p-6" onClick={() => handleUpdateScheduledTest(test)}>
                        <div className='flex flex-row items-start justify-between'>
                         <div>
@@ -364,7 +374,10 @@ export default function TestsPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8"
-                          onClick={() => handleDelete(test.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(test.id);
+                          }}
                         >
                           <Trash className="h-4 w-4" />
                           <span className="sr-only">Delete scheduled test</span>
@@ -545,7 +558,7 @@ export default function TestsPage() {
           </>
         )}
 
-        <Dialog onOpenChange={(isOpen) => !isOpen && setAnalyzingCategory(null)}>
+        <Dialog onOpenChange={(isOpen) => { if (!isOpen) setAnalyzingCategory(null) }}>
           <Card className="mb-6">
             <CardHeader>
               <div className="flex justify-between items-center">
@@ -830,6 +843,3 @@ export default function TestsPage() {
     </DashboardLayout>
   );
 }
-
-
-    
