@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const signup = async (email: string, password: string, firstName: string, lastName: string, role: 'student' | 'parent') => {
-    const { data: authData, error: authError } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -111,11 +111,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
     });
 
-    if (authError) throw authError;
-    if (!authData.user) throw new Error("Sign up failed, no user returned");
+    if (error) throw error;
 
-    // The database trigger now handles profile and student key creation.
-    // The app code no longer needs to do any inserts.
+    // The database trigger 'on_auth_user_created' now handles all profile and student key creation.
+    // The client-side code no longer needs to perform any inserts or updates after sign-up.
   };
 
   const logout = async () => {
