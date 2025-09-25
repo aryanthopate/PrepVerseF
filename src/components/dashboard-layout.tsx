@@ -109,7 +109,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
           </Link>
         </SidebarHeader>
         <SidebarContent className="gap-4">
-          <SidebarMenu className="gap-2">
+          <SidebarMenu className="gap-4">
             {navItems.map((group) => (
               <SidebarGroup key={group.group}>
                 <SidebarGroupLabel className="group-[[data-state=collapsed]]:hidden">
@@ -155,7 +155,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-2 z-40 mx-2 flex h-16 items-center justify-between rounded-xl border bg-background/80 px-4 shadow-sm backdrop-blur-md md:mx-4 md:px-6">
+        <header className="sticky top-2 z-40 mx-2 flex h-20 items-center justify-between rounded-xl border bg-background/80 px-4 shadow-sm backdrop-blur-md md:mx-4 md:px-6">
           <div className="flex items-center gap-4">
             <SidebarTrigger className="md:hidden" />
             <h1 className="text-2xl font-semibold tracking-tight">{getPageTitle()}</h1>
