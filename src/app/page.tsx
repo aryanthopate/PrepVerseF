@@ -61,11 +61,12 @@ export default function HomePage() {
       <main className="flex-1">
         <section className="relative w-full pt-24 pb-32 md:pt-32 md:pb-40">
            <div className="absolute top-0 left-0 -z-10 h-full w-full bg-background">
-             <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-[rgba(var(--primary-rgb),0.5)] opacity-50 blur-[80px]"></div>
+             <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+             <div className="absolute bottom-[-20%] left-auto right-[-10%] top-auto h-[500px] w-[500px] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
            </div>
           <div className="container text-center">
             <div className="animate-fade-in-down">
-                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl">
+                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 20px hsl(var(--primary) / 0.5)'}}>
                 <span className="bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
                     Conquer Your Exams
                 </span>
@@ -74,7 +75,7 @@ export default function HomePage() {
                 The ultimate analytics platform for students and parents. Track progress, identify strengths, and achieve academic excellence with precision.
                 </p>
                 <div className="mt-8 flex justify-center gap-4">
-                <Button size="lg" asChild>
+                <Button size="lg" asChild className="shadow-[0_0_20px_hsl(var(--primary)/0.4)] transition-shadow hover:shadow-[0_0_30px_hsl(var(--primary)/0.6)]">
                     <Link href="/signup">Start Your Journey</Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
