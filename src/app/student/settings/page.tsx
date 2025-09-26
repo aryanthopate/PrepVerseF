@@ -21,10 +21,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { useRouter } from 'next/navigation';
 
 export default function SettingsPage() {
     const { user, loading: authLoading, refetchUser } = useAuth();
     const { toast } = useToast();
+    const router = useRouter();
 
     // Name change state
     const [name, setName] = useState('');
@@ -118,9 +120,9 @@ export default function SettingsPage() {
             if (error) {
                 toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
             } else {
-                // The secret key is not part of the user object from useAuth, so we don't need to refetch here.
-                // The key is fetched on the profile page directly.
                 toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset. It will be updated on your profile page." });
+                // We don't need to refetch here, the profile page will fetch the new key on navigation.
+                router.refresh();
             }
         });
     };
@@ -268,3 +270,5 @@ export default function SettingsPage() {
         </DashboardLayout>
     );
 }
+
+    

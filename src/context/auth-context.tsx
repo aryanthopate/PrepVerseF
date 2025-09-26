@@ -23,7 +23,6 @@ interface AuthContextType {
   signup: (email: string, password: string, firstName: string, lastName: string, role: 'student' | 'parent') => Promise<void>;
   logout: () => Promise<void>;
   linkStudent: (secretKey: string) => Promise<void>;
-  getStudentSecretKey: () => Promise<string | null>;
   refetchUser: () => Promise<void>;
 }
 
@@ -144,20 +143,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const getStudentSecretKey = async (): Promise<string | null> => {
-     if (!user || user.role !== 'student') {
-      return null;
-    }
-    const { data, error } = await supabase.rpc('create_student_key_if_not_exists', { p_student_id: user.id });
-
-    if (error) {
-       console.error('Error getting or creating secret key:', error);
-       return null;
-    }
-    return data;
-  };
-
-
   useEffect(() => {
     if (loading) return;
 
@@ -173,7 +158,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user, loading, pathname, router]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, getStudentSecretKey, refetchUser }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, linkStudent, refetchUser }}>
       {children}
     </AuthContext.Provider>
   );
@@ -186,3 +171,5 @@ export const useAuth = () => {
   }
   return context;
 };
+
+    

@@ -28,15 +28,6 @@ export default function ProfilePage() {
     const [isAvatarDialogOpen, setAvatarDialogOpen] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    useEffect(() => {
-        if (user) {
-            setName(user.name || '');
-            if (user.role === 'student') {
-                getStudentSecretKey().then(setSecretKey);
-            }
-        }
-    }, [user]);
-
     const getStudentSecretKey = async (): Promise<string | null> => {
         if (!user || user.role !== 'student') {
             return null;
@@ -49,6 +40,16 @@ export default function ProfilePage() {
         }
         return data;
     };
+
+    useEffect(() => {
+        if (user) {
+            setName(user.name || '');
+            if (user.role === 'student') {
+                getStudentSecretKey().then(setSecretKey);
+            }
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user]);
 
     const copyToClipboard = () => {
         if (secretKey) {
@@ -275,3 +276,5 @@ export default function ProfilePage() {
     </DashboardLayout>
   );
 }
+
+    
