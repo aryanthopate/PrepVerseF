@@ -115,13 +115,13 @@ export default function SettingsPage() {
         if (!user) return;
         
         startResetKeyTransition(async () => {
-            const { error } = await supabase.rpc('reset_student_key', { p_student_id: user.id });
+            const { error } = await supabase.rpc('reset_student_key', { p_user_id: user.id });
 
             if (error) {
                 toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
             } else {
                 toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
-                router.refresh(); // Refresh server components to get new key on profile page
+                router.refresh(); 
             }
         });
     };
