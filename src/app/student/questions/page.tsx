@@ -225,14 +225,14 @@ export default function QuestionsPage() {
              title = "Accuracy for All Categories";
         } else {
             const categoryId = Number(accuracyCategoryId);
-            const category = data?.categories.find(c => c.id === categoryId);
+            const category = (data?.categories || []).find(c => c.id === categoryId);
             title = `Accuracy for ${category?.name || 'Category'}`;
             relevantTests = relevantTests.filter(t => t.category_id === categoryId);
         }
 
         if (accuracyTestId !== 'all') {
             const testId = Number(accuracyTestId);
-            const test = data?.tests.find(t => t.id === testId);
+            const test = (data?.tests || []).find(t => t.id === testId);
             title = `Accuracy for ${test?.name || 'Test'}`;
             relevantTests = relevantTests.filter(t => t.id === testId);
         }
@@ -294,11 +294,11 @@ export default function QuestionsPage() {
   const totalBreakdown = useMemo(() => {
     if (!data) return {};
     
-    return data.subjects.reduce((acc, subject) => {
-        const subjectChapters = data.chapters.filter(c => c.subject_id === subject.id);
+    return (data.subjects || []).reduce((acc, subject) => {
+        const subjectChapters = (data.chapters || []).filter(c => c.subject_id === subject.id);
         
         const chaptersData = subjectChapters.map(chapter => {
-            const chapterLogs = data.logs.filter(l => l.chapter_id === chapter.id);
+            const chapterLogs = (data.logs || []).filter(l => l.chapter_id === chapter.id);
             return {
                 id: chapter.id,
                 name: chapter.name,
@@ -771,7 +771,7 @@ export default function QuestionsPage() {
                          </div>
                          <ScrollArea className="max-h-96">
                             <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full pr-6 space-y-1">
-                              {analytics?.bySubject.map(subject => (
+                              {(analytics?.bySubject || []).map(subject => (
                                 <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0 rounded-lg bg-muted/30 px-4">
                                   <AccordionTrigger className="text-base font-medium hover:no-underline py-3">
                                     <div className="flex items-center gap-4">
@@ -798,7 +798,7 @@ export default function QuestionsPage() {
                        </TabsContent>
                        <TabsContent value="chapter">
                          <div className="space-y-2">
-                            {analytics?.topChapters.map(({name, count}, index) => (
+                            {(analytics?.topChapters || []).map(({name, count}, index) => (
                                 <div key={name} className="flex justify-between items-center p-3 rounded-md hover:bg-muted/50">
                                     <div className="flex items-center gap-4">
                                         <span className="text-muted-foreground font-mono text-sm w-6 text-center">{index + 1}.</span>
