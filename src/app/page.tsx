@@ -8,9 +8,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Rocket, Target, BarChart, ArrowRight, BookOpen, Users, CheckCircle, Star, Quote } from 'lucide-react';
 import { MarketingHeader } from '@/components/marketing-header';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel';
-import Autoplay from "embla-carousel-autoplay";
-import React from 'react';
 
 export default function HomePage() {
   const features = [
@@ -57,18 +54,6 @@ export default function HomePage() {
     },
   ];
   
-  const carouselImages = [
-    { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard" },
-    { src: "/img/features-1.png", alt: "Progress Grid Screenshot", hint: "features list" },
-    { src: "/img/features-2.png", alt: "Goal Setting Screenshot", hint: "goals chart" },
-    { src: "/img/features-3.png", alt: "Question Log Screenshot", hint: "progress tracking" },
-    { src: "/img/features-4.png", alt: "Test Analysis Screenshot", hint: "analytics graph" },
-  ];
-
-  const plugin = React.useRef(
-    Autoplay({ delay: 3000, stopOnInteraction: true })
-  )
-
   return (
     <div className="flex flex-col min-h-dvh bg-background text-foreground">
       <MarketingHeader />
@@ -101,31 +86,17 @@ export default function HomePage() {
                 <div className="absolute -inset-2 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-lg"></div>
                  <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
                     <CardContent className="p-2">
-                        <Carousel 
-                          opts={{ loop: true }}
-                          plugins={[plugin.current]}
-                          className="w-full"
-                          onMouseEnter={plugin.current.stop}
-                          onMouseLeave={plugin.current.reset}
-                        >
-                          <CarouselContent>
-                            {carouselImages.map((image, index) => (
-                              <CarouselItem key={index}>
-                                <div className="w-full overflow-hidden rounded-lg bg-muted/20">
-                                    <Image 
-                                    src={image.src} 
-                                    alt={image.alt} 
-                                    width={1200}
-                                    height={675}
-                                    className="h-auto w-full object-contain"
-                                    data-ai-hint={image.hint}
-                                    priority={index === 0}
-                                    />
-                                </div>
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                        </Carousel>
+                      <div className="w-full overflow-hidden rounded-lg bg-muted/20">
+                          <Image 
+                          src="/img/dashplacehold.png" 
+                          alt="Dashboard View"
+                          width={1200}
+                          height={675}
+                          className="h-auto w-full"
+                          data-ai-hint="app dashboard"
+                          priority
+                          />
+                      </div>
                     </CardContent>
                 </Card>
             </div>
