@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow, isToday } from 'date-fns';
 import { ProgressAnalysis, type ProgressAnalysisData } from '@/components/progress-analysis';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -39,6 +39,7 @@ interface Goal {
   id: number;
   goal_text: string;
   is_completed: boolean;
+  created_at: string;
 }
 
 interface DashboardData {
@@ -77,13 +78,15 @@ export default function StudentDashboard() {
     }
     
     setData(dashboardData);
-    setTodayGoals(dashboardData.today_goals || []);
+    
+    // Filter for goals created on the user's "today"
+    const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
+    setTodayGoals(clientTodayGoals);
 
     // Fetch progress analysis data separately
     const { data: progressAnalysisData, error: analysisError } = await supabase.rpc('get_progress_analysis_data', { p_user_id: user.id });
     if (analysisError) {
         console.error("Error fetching progress analysis:", analysisError);
-        // This is not a critical error, so we don't block the UI
         setAnalysisData(null);
     } else {
         setAnalysisData(progressAnalysisData);
@@ -102,7 +105,6 @@ export default function StudentDashboard() {
   const handleGoalToggle = async (goalId: number, currentStatus: boolean) => {
     const newStatus = !currentStatus;
     
-    // Optimistic UI update
     setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: newStatus } : g));
     
     const { error } = await supabase
@@ -111,17 +113,10 @@ export default function StudentDashboard() {
       .eq('id', goalId);
       
     if (error) {
-      // Revert on error
       setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
       toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
     } else {
-      // Refetch counts for the pie chart
-      if (data) {
-        setData({
-          ...data,
-          today_goals_completed: newStatus ? data.today_goals_completed + 1 : data.today_goals_completed - 1,
-        });
-      }
+       await fetchData(); // Refetch all data to ensure counts are accurate
     }
   };
 
@@ -365,3 +360,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
