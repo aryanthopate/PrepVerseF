@@ -395,7 +395,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         {!isReadOnly && (
                             <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
                                 <DialogTrigger asChild>
-                                    <Button><Plus className="h-4 w-4 mr-2" />Add Chapter</Button>
+                                    <Button variant="outline"><Plus className="h-4 w-4 mr-2" />Add Chapter</Button>
                                 </DialogTrigger>
                                 <DialogContent>
                                     <DialogHeader>
