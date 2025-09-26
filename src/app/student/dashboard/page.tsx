@@ -196,13 +196,12 @@ export default function StudentDashboard() {
 
   const recentActivityChartData = useMemo(() => {
     if (!data?.questions_last_7_days) return [];
-    return data.questions_last_7_days
+    return [...data.questions_last_7_days]
+      .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .map(item => ({
-        // Date from DB is YYYY-MM-DD
         date: format(parseISO(item.date), 'MMM dd'),
         count: item.count
-      }))
-      .sort((a,b) => parseISO(a.date) - parseISO(b.date)); // Ensure sorting
+      }));
   }, [data?.questions_last_7_days]);
 
   if (loading || !data) {
