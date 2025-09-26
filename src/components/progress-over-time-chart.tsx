@@ -19,6 +19,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { format } from 'date-fns';
 
 interface ChartDataItem {
   date: string;
@@ -52,7 +53,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
         <Card>
             <CardHeader>
                 <CardTitle>Syllabus Progress Over Time</CardTitle>
-                <CardDescription>Visualizing your completion rate over the last 30 days.</CardDescription>
+                <CardDescription>Visualizing your completion rate for the current month.</CardDescription>
             </CardHeader>
             <CardContent className="h-[300px] flex items-center justify-center text-muted-foreground">
                 <p>Not enough data to display the progress chart yet.</p>
@@ -67,11 +68,13 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
       ...item.subjects
   }));
 
+  const description = `Your syllabus completion percentage for ${format(new Date(), 'MMMM yyyy')}.`;
+
   return (
     <Card>
         <CardHeader>
             <CardTitle>Syllabus Progress Over Time</CardTitle>
-            <CardDescription>Your syllabus completion percentage over the last 30 days.</CardDescription>
+            <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="h-[350px] w-full pr-6">
             <ResponsiveContainer width="100%" height="100%">
@@ -124,3 +127,5 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
     </Card>
   );
 }
+
+    

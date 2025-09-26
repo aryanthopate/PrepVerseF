@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow, isToday } from 'date-fns';
+import { format, formatDistanceToNow, isToday, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -147,6 +147,28 @@ export default function StudentDashboard() {
       const subjectData = (data.subject_progress || []).find(s => String(s.subject_id) === progressView);
       return { label: subjectData?.subject_name || 'Subject', value: subjectData?.progress_percent || 0 };
   }, [data, progressView]);
+
+  const progressForCurrentMonth = useMemo(() => {
+    if (!progressChartData) return null;
+
+    const now = new Date();
+    const monthStart = startOfMonth(now);
+    const monthEnd = endOfMonth(now);
+
+    const filteredChartData = progressChartData.chartData.filter(item => {
+        // The date from DB is like 'May 01', we need to parse it correctly.
+        // Append current year to parse it.
+        const itemDate = new Date(`${item.date} ${now.getFullYear()}`);
+        return isWithinInterval(itemDate, { start: monthStart, end: monthEnd });
+    });
+
+    if (filteredChartData.length === 0) return null;
+
+    return {
+        ...progressChartData,
+        chartData: filteredChartData
+    };
+  }, [progressChartData]);
   
   const getProgressColor = (percentage: number) => {
       if (percentage < 33) return 'bg-red-500';
@@ -406,7 +428,7 @@ export default function StudentDashboard() {
             </Card>
         </div>
 
-        {progressChartData && <ProgressOverTimeChart data={progressChartData} />}
+        {progressForCurrentMonth && <ProgressOverTimeChart data={progressForCurrentMonth} />}
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
@@ -456,5 +478,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    
