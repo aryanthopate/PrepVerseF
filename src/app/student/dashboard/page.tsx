@@ -199,7 +199,7 @@ export default function StudentDashboard() {
     return [...data.questions_last_7_days]
       .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .map(item => ({
-        date: format(parseISO(item.date), 'MMM dd'),
+        date: format(new Date(item.date), 'MMM dd'),
         count: item.count
       }));
   }, [data?.questions_last_7_days]);
