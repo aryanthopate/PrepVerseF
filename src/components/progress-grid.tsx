@@ -296,7 +296,10 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 <CardHeader>
                   <div className="flex justify-between items-center">
                     <CardTitle className="text-lg">Customize Modules</CardTitle>
-                      <Dialog open={isAddModuleOpen} onOpenChange={setAddModuleOpen}>
+                      <Dialog open={isAddModuleOpen} onOpenChange={(isOpen) => {
+                          setAddModuleOpen(isOpen);
+                          if (!isOpen) setNewModuleName('');
+                      }}>
                           <DialogTrigger asChild>
                               <Button variant="ghost" size="sm">
                                   <PlusCircle className="h-4 w-4 mr-2" />
@@ -345,7 +348,10 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg">Manage Subjects</CardTitle>
                   <div className="flex items-center gap-2">
-                    <Dialog open={isAddSubjectOpen} onOpenChange={setAddSubjectOpen}>
+                    <Dialog open={isAddSubjectOpen} onOpenChange={(isOpen) => {
+                        setAddSubjectOpen(isOpen);
+                        if (!isOpen) setNewSubjectName('');
+                    }}>
                         <DialogTrigger asChild>
                             <Button variant="ghost" size="sm"><PlusCircle className="h-4 w-4 mr-2" />Add Subject</Button>
                         </DialogTrigger>
@@ -411,13 +417,15 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                     <div className='flex justify-between items-center'>
                         <span>Chapter ({activeSubject?.name || '...'})</span>
                         {!isReadOnly && (
-                            <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
+                            <Dialog open={isAddChapterOpen} onOpenChange={(isOpen) => {
+                                setAddChapterOpen(isOpen);
+                                if (!isOpen) setNewChapterName('');
+                            }}>
                                 <DialogTrigger asChild>
                                     <Button 
                                       variant="outline"
                                       onClick={() => {
                                         setChapterSubjectId(activeSubjectId);
-                                        setAddChapterOpen(true);
                                       }}
                                     >
                                       <Plus className="h-4 w-4 mr-2" />Add Chapter
