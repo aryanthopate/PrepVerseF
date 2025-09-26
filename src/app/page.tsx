@@ -55,7 +55,7 @@ export default function HomePage() {
   ];
   
   return (
-    <div className="flex flex-col min-h-dvh bg-background text-foreground">
+    <div className="flex flex-col min-h-dvh bg-background text-foreground overflow-hidden">
       <MarketingHeader />
 
       <main className="flex-1">
@@ -66,7 +66,7 @@ export default function HomePage() {
            </div>
           <div className="container text-center">
             <div className="animate-fade-in-down">
-                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 15px hsl(var(--primary) / 0.3)'}}>
+                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.2)'}}>
                 <span className="bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
                     Conquer Your Exams
                 </span>
@@ -75,7 +75,7 @@ export default function HomePage() {
                 The ultimate analytics platform for students and parents. Track progress, identify strengths, and achieve academic excellence with precision.
                 </p>
                 <div className="mt-8 flex justify-center gap-4">
-                <Button size="lg" asChild className="shadow-[0_0_15px_hsl(var(--primary)/0.2)] transition-shadow hover:shadow-[0_0_25px_hsl(var(--primary)/0.3)]">
+                <Button size="lg" asChild className="shadow-[0_0_10px_hsl(var(--primary)/0.15)] transition-shadow hover:shadow-[0_0_20px_hsl(var(--primary)/0.25)]">
                     <Link href="/signup">Start Your Journey</Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
