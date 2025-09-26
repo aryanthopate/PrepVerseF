@@ -56,7 +56,7 @@ export function useProgressData(userId: string | undefined) {
 
     const fetchData = useCallback(async () => {
         if (!userId) {
-            if (!data) setLoading(true);
+            setLoading(true); // Keep loading until we have a user ID
             return;
         }
 
@@ -83,7 +83,7 @@ export function useProgressData(userId: string | undefined) {
         } finally {
             setLoading(false);
         }
-    }, [userId, data]);
+    }, [userId]);
 
     useEffect(() => {
         fetchData();
@@ -95,5 +95,3 @@ export function useProgressData(userId: string | undefined) {
 
     return { data, loading, error, refetch: fetchData, setData: handleSetData };
 }
-
-    
