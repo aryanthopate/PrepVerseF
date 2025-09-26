@@ -258,7 +258,7 @@ export function AddTestDialog({
 
     } else {
       // Logic for CREATING a new test
-      let newTestData: Omit<TestResult, 'id' | 'user_id' | 'created_at' | 'category'>;
+      let newTestData: Omit<TestResult, 'id' | 'user_id' | 'category'>;
 
       if (isScheduled) {
           newTestData = {
@@ -271,7 +271,9 @@ export function AddTestDialog({
               total_marks: finalTotalMarks,
               marks_for_correct: finalMarksCorrect,
               negative_marks: finalNegativeMarks,
-              correct_questions: 0, incorrect_questions: 0, unattempted_questions: 0,
+              correct_questions: 0, 
+              incorrect_questions: 0,
+              unattempted_questions: 0,
               total_marks_obtained: 0,
               status: 'scheduled',
           };
