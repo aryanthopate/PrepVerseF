@@ -83,7 +83,7 @@ export default function HomePage() {
                 <div className="absolute -inset-2 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-lg"></div>
                  <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
                     <CardContent className="p-2">
-                        <img src="https://placehold.co/1200x640/1a1a1a/ffffff?text=App+Dashboard+Screenshot" alt="App Screenshot" className="rounded-lg"/>
+                        <img src="https://picsum.photos/seed/dashboard/1200/640" alt="App Screenshot" className="rounded-lg" data-ai-hint="app dashboard" />
                     </CardContent>
                 </Card>
             </div>
