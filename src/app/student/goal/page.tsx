@@ -160,55 +160,74 @@ export default function GoalPage() {
     
     const Heatmap = () => {
         if (!analytics) return null;
-        
-        const today = startOfDay(new Date());
+    
         const monthStart = startOfWeek(startOfDay(new Date()), { weekStartsOn: 1 });
         const days = eachDayOfInterval({ start: monthStart, end: addDays(monthStart, 34) }); // 5 weeks
-        
-        const getIntensity = (count: number) => {
-            if (count === 0) return 0;
-            if (count <= 2) return 1;
-            if (count <= 5) return 2;
-            if (count <= 8) return 3;
-            return 4;
+    
+        const getStatusClass = (dayData: { set: number; completed: number } | undefined) => {
+            if (!dayData || dayData.set === 0) {
+                return 'bg-muted/30'; // No goals
+            }
+            if (dayData.completed === dayData.set) {
+                return 'bg-[#22c55e]'; // All completed
+            }
+            if (dayData.completed > 0) {
+                return 'bg-[#f97316]'; // Partial
+            }
+            return 'bg-[#ef4444]'; // None completed
         };
-
+    
         return (
           <TooltipProvider>
-            <div className="flex flex-wrap gap-1.5">
-                {days.map(day => {
-                    const dateKey = format(day, 'yyyy-MM-dd');
-                    const dayData = analytics.goalsByDay[dateKey];
-                    const count = dayData ? dayData.set : 0;
-                    const intensity = getIntensity(count);
-                    
-                    const intensityClasses = [
-                        'bg-muted/30',
-                        'bg-primary/20',
-                        'bg-primary/40',
-                        'bg-primary/60',
-                        'bg-primary/80',
-                    ];
-
-                    return (
-                        <Tooltip key={dateKey}>
-                           <TooltipTrigger asChild>
-                             <button
-                                onClick={() => setSelectedDate(day)}
-                                className={cn(
-                                    "h-5 w-5 rounded-sm",
-                                    intensityClasses[intensity],
-                                    isEqual(day, selectedDate) && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                                )}
-                             />
-                           </TooltipTrigger>
-                           <TooltipContent>
-                             <p>{format(day, 'PPP')}</p>
-                             <p>{count} goals set</p>
-                           </TooltipContent>
-                        </Tooltip>
-                    );
-                })}
+            <div className="flex flex-col items-center">
+                <div className="flex flex-wrap gap-1.5">
+                    {days.map(day => {
+                        const dateKey = format(day, 'yyyy-MM-dd');
+                        const dayData = analytics.goalsByDay[dateKey];
+                        const statusClass = getStatusClass(dayData);
+                        
+                        return (
+                            <Tooltip key={dateKey}>
+                               <TooltipTrigger asChild>
+                                 <button
+                                    onClick={() => setSelectedDate(day)}
+                                    className={cn(
+                                        "h-5 w-5 rounded-sm text-white",
+                                        statusClass,
+                                        isEqual(day, selectedDate) && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                                    )}
+                                 />
+                               </TooltipTrigger>
+                               <TooltipContent>
+                                 <p>{format(day, 'PPP')}</p>
+                                 {dayData ? (
+                                     <p>{dayData.completed} of {dayData.set} goals completed</p>
+                                 ) : (
+                                     <p>No goals set</p>
+                                 )}
+                               </TooltipContent>
+                            </Tooltip>
+                        );
+                    })}
+                </div>
+                 <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
+                    <div className="flex items-center gap-2">
+                        <div className="h-3 w-3 rounded-full bg-[#22c55e]"></div>
+                        <span>All Done</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="h-3 w-3 rounded-full bg-[#f97316]"></div>
+                        <span>Partial</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="h-3 w-3 rounded-full bg-[#ef4444]"></div>
+                        <span>None</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="h-3 w-3 rounded-full bg-muted/50"></div>
+                        <span>No Goals</span>
+                    </div>
+                </div>
             </div>
           </TooltipProvider>
         );
@@ -247,7 +266,7 @@ export default function GoalPage() {
                             </CardDescription>
                         </div>
                         {!isEqual(selectedDate, startOfDay(new Date())) && (
-                          <Button onClick={() => setSelectedDate(startOfDay(new Date()))}>Jump to Today</Button>
+                            <Button onClick={() => setSelectedDate(startOfDay(new Date()))}>Jump to Today</Button>
                         )}
                     </div>
                 </CardHeader>
@@ -359,7 +378,7 @@ export default function GoalPage() {
                     <CardTitle>History</CardTitle>
                     <CardDescription>Select a date to view or add goals.</CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-col items-center justify-center">
+                <CardContent className="flex justify-center">
                     <Calendar
                         mode="single"
                         selected={selectedDate}
@@ -393,7 +412,9 @@ export default function GoalPage() {
                         .none-completed { background-color: #ef4444 !important; color: white !important; border-radius: var(--radius-sm); }
                         .all-completed:hover, .partial-completed:hover, .none-completed:hover { opacity: 0.8; }
                     `}</style>
-                     <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
+                </CardContent>
+                 <CardFooter className="flex-col items-start gap-2 text-xs">
+                     <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
                         <div className="flex items-center gap-2">
                             <div className="h-3 w-3 rounded-full bg-[#22c55e]"></div>
                             <span>All Completed</span>
@@ -407,10 +428,10 @@ export default function GoalPage() {
                             <span>None Completed</span>
                         </div>
                     </div>
-                </CardContent>
+                </CardFooter>
             </Card>
             <Card>
-                <CardHeader><CardTitle>Consistency</CardTitle><CardDescription>Goals set in the last 35 days.</CardDescription></CardHeader>
+                <CardHeader><CardTitle>Consistency</CardTitle><CardDescription>Goal completion status for the last 35 days.</CardDescription></CardHeader>
                 <CardContent>
                     <Heatmap />
                 </CardContent>
@@ -420,3 +441,5 @@ export default function GoalPage() {
     </DashboardLayout>
   );
 }
+
+    
