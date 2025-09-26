@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow, startOfDay, eachDayOfInterval, endOfDay } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { ProgressAnalysis, type ProgressAnalysisData } from '@/components/progress-analysis';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -80,7 +80,7 @@ export default function StudentDashboard() {
       setLoading(false);
       return;
     }
-
+    
     setData(dashboardData);
     setTodayGoals(dashboardData.today_goals || []);
     setAnalysisData(progressAnalysisData);
@@ -110,13 +110,12 @@ export default function StudentDashboard() {
       setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
       toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
     } else {
-      await fetchData(); // Refetch all data to ensure consistency
+      // No full refetch needed for this simple toggle, counts will update based on state
     }
   };
 
   const completedGoalsCount = todayGoals.filter(g => g.is_completed).length;
   const totalGoalsCount = todayGoals.length;
-  const goalCompletionPercent = totalGoalsCount > 0 ? (completedGoalsCount / totalGoalsCount) * 100 : 0;
   
   const goalData = [
     { name: 'Completed', value: completedGoalsCount },
@@ -351,6 +350,3 @@ export default function StudentDashboard() {
       </div>
     </DashboardLayout>
   );
-}
-
-    
