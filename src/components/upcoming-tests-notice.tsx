@@ -50,7 +50,7 @@ export function UpcomingTestsNotice() {
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className={cn("relative rounded-full", hasTestTomorrow && "animate-wiggle")}>
+                <Button variant="ghost" size="icon" className={cn("relative rounded-full bg-secondary/50", hasTestTomorrow && "animate-wiggle")}>
                     <Bell className="h-5 w-5" />
                     {hasTestTomorrow && (
                         <span className="absolute top-0 right-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
