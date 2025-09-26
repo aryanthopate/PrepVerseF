@@ -11,7 +11,7 @@ import {
   CardTitle,
   CardFooter
 } from "@/components/ui/card";
-import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck } from "lucide-react";
+import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { supabase } from '@/lib/supabase-client';
@@ -34,6 +34,7 @@ import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/p
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 
 interface Goal {
   id: number;
@@ -51,50 +52,61 @@ interface DashboardData {
   questions_last_7_days: { date: string; count: number }[];
   total_tests_completed: number;
   avg_test_score: number;
+  highest_test_score: number;
   upcoming_tests: { id: number; name: string; test_date: string }[];
+}
+
+interface AnalysisData {
+    strengths: { chapter_name: string, subject_name: string, accuracy: number }[] | null;
+    weaknesses: { chapter_name: string, subject_name: string, accuracy: number }[] | null;
 }
 
 export default function StudentDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [progressChartData, setProgressChartData] = useState<ProgressOverTimeData | null>(null);
   const [loading, setLoading] = useState(true);
-
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
 
   const fetchData = async () => {
     if (!user) return;
     setLoading(true);
     
-    // Fetch dashboard overview and progress chart data in parallel
-    const [overviewRes, progressRes] = await Promise.all([
+    const [overviewRes, progressRes, analysisRes] = await Promise.all([
       supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
-      supabase.rpc('get_progress_over_time_data', { p_user_id: user.id })
+      supabase.rpc('get_progress_over_time_data', { p_user_id: user.id }),
+      supabase.rpc('get_student_analysis_data', { p_user_id: user.id })
     ]);
     
     const { data: dashboardData, error: overviewError } = overviewRes;
     const { data: progressChartRawData, error: progressError } = progressRes;
+    const { data: analysisRpcData, error: analysisError } = analysisRes;
 
     if (overviewError) {
       console.error("Error fetching dashboard overview:", overviewError);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
-      setLoading(false);
-      return;
+    } else {
+      setData(dashboardData);
+      const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
+      setTodayGoals(clientTodayGoals);
     }
 
     if (progressError) {
-        console.error("Error fetching progress chart data:", progressError);
-        setProgressChartData(null);
+      console.error("Error fetching progress chart data:", progressError);
+      setProgressChartData(null);
     } else {
-        setProgressChartData(progressChartRawData);
+      setProgressChartData(progressChartRawData);
+    }
+
+    if(analysisError) {
+        console.error("Error fetching analysis data:", analysisError);
+        setAnalysisData(null);
+    } else {
+        setAnalysisData(analysisRpcData);
     }
     
-    setData(dashboardData);
-    
-    const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
-    setTodayGoals(clientTodayGoals);
-
     setLoading(false);
   }
 
@@ -107,14 +119,8 @@ export default function StudentDashboard() {
 
   const handleGoalToggle = async (goalId: number, currentStatus: boolean) => {
     const newStatus = !currentStatus;
-    
     setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: newStatus } : g));
-    
-    const { error } = await supabase
-      .from('goals')
-      .update({ is_completed: newStatus, completed_at: newStatus ? new Date().toISOString() : null })
-      .eq('id', goalId);
-      
+    const { error } = await supabase.from('goals').update({ is_completed: newStatus, completed_at: newStatus ? new Date().toISOString() : null }).eq('id', goalId);
     if (error) {
       setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
       toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
@@ -125,11 +131,7 @@ export default function StudentDashboard() {
 
   const completedGoalsCount = todayGoals.filter(g => g.is_completed).length;
   const totalGoalsCount = todayGoals.length;
-  
-  const goalData = [
-    { name: 'Completed', value: completedGoalsCount },
-    { name: 'Remaining', value: totalGoalsCount - completedGoalsCount },
-  ];
+  const goalData = [{ name: 'Completed', value: completedGoalsCount }, { name: 'Remaining', value: totalGoalsCount - completedGoalsCount }];
   const GOAL_COLORS = ['hsl(var(--primary))', 'hsl(var(--muted))'];
 
   if (loading || !data) {
@@ -143,33 +145,18 @@ export default function StudentDashboard() {
                     <Skeleton className="h-48 w-full" />
                     <Skeleton className="h-48 w-full" />
                 </div>
-                <div className="grid gap-6 lg:grid-cols-5">
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <Skeleton className="h-80" />
+                    <Skeleton className="h-80" />
+                </div>
+                 <div className="grid gap-6 lg:grid-cols-5">
                     <Skeleton className="lg:col-span-3 h-64" />
                     <Skeleton className="lg:col-span-2 h-64" />
                 </div>
-                <Skeleton className="h-80 w-full" />
             </div>
         </DashboardLayout>
     )
   }
-
-  const upcomingTestsContent = (
-    <div className="space-y-4">
-      {data.upcoming_tests.map(test => (
-        <div key={test.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <CalendarCheck className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-semibold">{test.name}</p>
-            <p className="text-sm text-muted-foreground">
-              {format(new Date(test.test_date), 'EEE, MMM dd')} ({formatDistanceToNow(new Date(test.test_date), { addSuffix: true })})
-            </p>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 
   return (
     <DashboardLayout userRole="student">
@@ -177,14 +164,12 @@ export default function StudentDashboard() {
         <Card className="bg-gradient-to-br from-primary/10 to-transparent">
           <CardHeader>
             <CardTitle className="text-3xl font-bold">Welcome back, {user?.name?.split(' ')[0]}!</CardTitle>
-            <CardDescription>
-              Here's your academic performance overview. Keep up the great work!
-            </CardDescription>
+            <CardDescription>Here's your academic performance overview. Keep up the great work!</CardDescription>
           </CardHeader>
         </Card>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="flex flex-col">
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+          <Card className="flex flex-col xl:col-span-2">
               <CardHeader className="pb-2 flex-row items-center justify-between">
                   <CardTitle className="text-base font-medium flex items-center gap-2"><Target className="text-primary" />Today's Goals</CardTitle>
               </CardHeader>
@@ -192,32 +177,24 @@ export default function StudentDashboard() {
                   {totalGoalsCount > 0 ? (
                       <div className="w-full h-full flex gap-4 items-center">
                         <div className="h-24 w-24 relative flex-shrink-0">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie data={goalData} dataKey="value" stroke="none" innerRadius="70%" outerRadius="100%">
-                                        {goalData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={GOAL_COLORS[index % GOAL_COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                </PieChart>
-                            </ResponsiveContainer>
-                             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                  <span className="text-xl font-bold">{completedGoalsCount}</span>
-                                  <span className="text-xs text-muted-foreground">/{totalGoalsCount} Done</span>
-                              </div>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie data={goalData} dataKey="value" stroke="none" innerRadius="70%" outerRadius="100%">
+                                {goalData.map((entry, index) => <Cell key={`cell-${index}`} fill={GOAL_COLORS[index % GOAL_COLORS.length]} />)}
+                              </Pie>
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span className="text-xl font-bold">{completedGoalsCount}</span>
+                            <span className="text-xs text-muted-foreground">/{totalGoalsCount} Done</span>
+                          </div>
                         </div>
-                        <ScrollArea className={cn("flex-1 h-24")}>
+                        <ScrollArea className={cn("flex-1 h-32")}>
                           <div className="space-y-2 pr-2">
                             {todayGoals.map(goal => (
                               <div key={goal.id} className="flex items-center gap-2 text-sm p-2 rounded-md bg-muted/50">
-                                <Checkbox 
-                                  id={`goal-${goal.id}`} 
-                                  checked={goal.is_completed} 
-                                  onCheckedChange={() => handleGoalToggle(goal.id, goal.is_completed)}
-                                />
-                                <label htmlFor={`goal-${goal.id}`} className={cn("flex-1", goal.is_completed && "line-through text-muted-foreground")}>
-                                  {goal.goal_text}
-                                </label>
+                                <Checkbox id={`goal-${goal.id}`} checked={goal.is_completed} onCheckedChange={() => handleGoalToggle(goal.id, goal.is_completed)} />
+                                <label htmlFor={`goal-${goal.id}`} className={cn("flex-1", goal.is_completed && "line-through text-muted-foreground")}>{goal.goal_text}</label>
                               </div>
                             ))}
                           </div>
@@ -234,63 +211,74 @@ export default function StudentDashboard() {
               </CardContent>
               <CardFooter>
                   <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
-                      <Link href="/student/goal">
-                          Manage Goals <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
+                      <Link href="/student/goal">Manage All Goals <ArrowRight className="ml-2 h-4 w-4" /></Link>
                   </Button>
               </CardFooter>
           </Card>
            <Card className="flex flex-col justify-between">
-              <CardHeader className="pb-2 flex-row items-center justify-between">
-                  <CardTitle className="text-base font-medium flex items-center gap-2"><BookOpen className="text-primary" />Syllabus Progress</CardTitle>
-              </CardHeader>
+              <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><BookOpen className="text-primary" />Syllabus Progress</CardTitle></CardHeader>
               <CardContent className="flex-1 flex flex-col justify-center">
-                   <div className="flex items-center justify-between mb-2">
-                     <span className="text-sm text-muted-foreground">Overall Completion</span>
-                     <span className="text-xl md:text-2xl font-bold">{data.progress_percent.toFixed(1)}%</span>
-                   </div>
+                   <div className="flex items-center justify-between mb-2"><span className="text-sm text-muted-foreground">Overall Completion</span><span className="text-xl md:text-2xl font-bold">{data.progress_percent.toFixed(1)}%</span></div>
                    <Progress value={data.progress_percent} />
               </CardContent>
-              <CardFooter>
-                   <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
-                      <Link href="/student/progress">
-                          View Progress Grid <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                  </Button>
-              </CardFooter>
+              <CardFooter><Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap"><Link href="/student/progress">View Progress Grid <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></CardFooter>
           </Card>
           <Card className="flex flex-col justify-between">
-              <CardHeader className="pb-2 flex-row items-center justify-between">
-                  <CardTitle className="text-base font-medium flex items-center gap-2"><HelpCircle className="text-primary" />Questions Logged</CardTitle>
-              </CardHeader>
+              <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><HelpCircle className="text-primary" />Questions Logged</CardTitle></CardHeader>
               <CardContent className="flex-1 flex flex-col justify-center text-center">
                    <div className="text-3xl md:text-4xl font-extrabold">{data.total_questions_logged.toLocaleString()}</div>
                    <p className="text-xs text-muted-foreground">Total Questions</p>
               </CardContent>
-              <CardFooter>
-                  <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
-                      <Link href="/student/questions">
-                          View Logs <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                  </Button>
-              </CardFooter>
+              <CardFooter><Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap"><Link href="/student/questions">View Logs <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></CardFooter>
           </Card>
-          <Card className="flex flex-col justify-between">
-              <CardHeader className="pb-2 flex-row items-center justify-between">
-                  <CardTitle className="text-base font-medium flex items-center gap-2"><BarChart className="text-primary" />Test Performance</CardTitle>
-              </CardHeader>
-              <CardContent className="flex-1 flex flex-col justify-center text-center">
-                   <div className="text-3xl md:text-4xl font-extrabold">{data.avg_test_score.toFixed(1)}%</div>
-                   <p className="text-xs text-muted-foreground">Average Score ({data.total_tests_completed} Tests)</p>
-              </CardContent>
-              <CardFooter>
-                  <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
-                      <Link href="/student/tests">
-                          Analyze Tests <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                  </Button>
-              </CardFooter>
-          </Card>
+        </div>
+        
+        <div className="grid gap-6 md:grid-cols-2">
+            <Card className="flex flex-col justify-between">
+                <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><BarChart className="text-primary" />Test Performance</CardTitle></CardHeader>
+                <CardContent className="flex-1 flex items-center justify-around text-center">
+                    <div>
+                        <div className="text-3xl md:text-4xl font-extrabold">{data.avg_test_score.toFixed(1)}%</div>
+                        <p className="text-xs text-muted-foreground">Average Score ({data.total_tests_completed} Tests)</p>
+                    </div>
+                     <div>
+                        <div className="text-3xl md:text-4xl font-extrabold">{data.highest_test_score.toFixed(1)}%</div>
+                        <p className="text-xs text-muted-foreground">Highest Score</p>
+                    </div>
+                </CardContent>
+                <CardFooter><Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap"><Link href="/student/tests">Analyze Tests <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></CardFooter>
+            </Card>
+
+             <Card>
+                <CardHeader>
+                    <CardTitle className="text-base">Analysis</CardTitle>
+                    <CardDescription>Your current strengths and areas for improvement.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4">
+                    <div>
+                        <h3 className="text-sm font-semibold flex items-center gap-2 text-green-500"><TrendingUp className="h-4 w-4"/>Strengths</h3>
+                        <div className="mt-2 space-y-2">
+                            {analysisData?.strengths && analysisData.strengths.length > 0 ? analysisData.strengths.map(s => (
+                                <div key={s.chapter_name} className="p-2 rounded-md bg-muted/50">
+                                    <p className="text-sm font-medium leading-tight">{s.chapter_name}</p>
+                                    <p className="text-xs text-muted-foreground">{s.subject_name}</p>
+                                </div>
+                            )) : <p className="text-xs text-muted-foreground p-2">Not enough data to determine strengths.</p>}
+                        </div>
+                    </div>
+                     <div>
+                        <h3 className="text-sm font-semibold flex items-center gap-2 text-orange-500"><TrendingDown className="h-4 w-4"/>Focus Areas</h3>
+                        <div className="mt-2 space-y-2">
+                             {analysisData?.weaknesses && analysisData.weaknesses.length > 0 ? analysisData.weaknesses.map(w => (
+                                <div key={w.chapter_name} className="p-2 rounded-md bg-muted/50">
+                                    <p className="text-sm font-medium leading-tight">{w.chapter_name}</p>
+                                    <p className="text-xs text-muted-foreground">{w.subject_name}</p>
+                                </div>
+                            )) : <p className="text-xs text-muted-foreground p-2">No specific focus areas identified. Keep it up!</p>}
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
         </div>
 
         {progressChartData && <ProgressOverTimeChart data={progressChartData} />}
@@ -304,52 +292,36 @@ export default function StudentDashboard() {
                 <CardContent className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                         <RechartsBarChart data={data.questions_last_7_days}>
-                           <defs>
-                                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
-                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} />
-                                </linearGradient>
-                            </defs>
-                            <XAxis
-                                dataKey="date"
-                                stroke="hsl(var(--muted-foreground))"
-                                fontSize={12}
-                                tickLine={false}
-                                axisLine={false}
-                            />
-                            <YAxis
-                                stroke="hsl(var(--muted-foreground))"
-                                fontSize={12}
-                                tickLine={false}
-                                axisLine={false}
-                                allowDecimals={false}
-                            />
-                            <Tooltip
-                                cursor={{ fill: 'hsl(var(--accent))', radius: 8 }}
-                                contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)' }}
-                            />
+                           <defs><linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} /><stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} /></linearGradient></defs>
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false}/>
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false}/>
+                            <Tooltip cursor={{ fill: 'hsl(var(--accent))', radius: 8 }} contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)' }}/>
                             <Bar dataKey="count" fill="url(#chartGradient)" radius={[4, 4, 0, 0]} />
                         </RechartsBarChart>
                     </ResponsiveContainer>
                 </CardContent>
             </Card>
-
-             <Card className="lg:col-span-2">
-                <CardHeader>
-                    <CardTitle>Upcoming Tests</CardTitle>
-                    <CardDescription>Stay prepared for what's next.</CardDescription>
-                </CardHeader>
+            <Card className="lg:col-span-2">
+                <CardHeader><CardTitle>Upcoming Tests</CardTitle><CardDescription>Stay prepared for what's next.</CardDescription></CardHeader>
                 <CardContent>
                     {data.upcoming_tests && data.upcoming_tests.length > 0 ? (
                         <ScrollArea className={cn(data.upcoming_tests.length > 3 ? "h-[230px]" : "")}>
-                            {upcomingTestsContent}
+                            <div className="space-y-4">
+                              {data.upcoming_tests.map(test => (
+                                <div key={test.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">
+                                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><CalendarCheck className="h-5 w-5" /></div>
+                                  <div>
+                                    <p className="font-semibold">{test.name}</p>
+                                    <p className="text-sm text-muted-foreground">{format(new Date(test.test_date), 'EEE, MMM dd')} ({formatDistanceToNow(new Date(test.test_date), { addSuffix: true })})</p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                         </ScrollArea>
                     ) : (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No upcoming tests scheduled.</p>
-                            <Button asChild variant="link" size="sm">
-                                <Link href="/student/tests">Schedule one now</Link>
-                            </Button>
+                            <Button asChild variant="link" size="sm"><Link href="/student/tests">Schedule one now</Link></Button>
                         </div>
                     )}
                 </CardContent>
