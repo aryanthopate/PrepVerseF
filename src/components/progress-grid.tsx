@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -394,7 +395,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         {!isReadOnly && (
                             <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
                                 <DialogTrigger asChild>
-                                    <Button variant="ghost" size="sm"><Plus className="h-4 w-4 mr-2" />Add Chapter</Button>
+                                    <Button><Plus className="h-4 w-4 mr-2" />Add Chapter</Button>
                                 </DialogTrigger>
                                 <DialogContent>
                                     <DialogHeader>
