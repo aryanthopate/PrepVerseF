@@ -7,7 +7,7 @@ import { useAuth } from '@/context/auth-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Bell, CalendarCheck } from 'lucide-react';
-import { format, formatDistanceToNow, isTomorrow, isToday } from 'date-fns';
+import { format, formatDistanceToNow, isTomorrow, isToday, startOfToday } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from './ui/scroll-area';
 
@@ -15,6 +15,7 @@ interface UpcomingTest {
     id: number;
     name: string;
     test_date: string;
+    status: 'scheduled' | 'completed';
 }
 
 export function UpcomingTestsNotice() {
@@ -31,7 +32,13 @@ export function UpcomingTestsNotice() {
 
             setIsLoading(true);
             const { data, error } = await supabase
-                .rpc('get_upcoming_tests', { p_user_id: user.id });
+                .from('test_results')
+                .select('id, name, test_date, status')
+                .eq('user_id', user.id)
+                .eq('status', 'scheduled')
+                .gte('test_date', startOfToday().toISOString())
+                .order('test_date', { ascending: true });
+
 
             if (error) {
                 console.error("Error fetching upcoming tests:", error);
@@ -41,11 +48,14 @@ export function UpcomingTestsNotice() {
             setIsLoading(false);
         };
 
-        fetchUpcomingTests();
+        if (user) {
+            fetchUpcomingTests();
+        }
     }, [user]);
 
     const testsTomorrow = upcomingTests.filter(test => isTomorrow(new Date(test.test_date)));
     const hasTestTomorrow = testsTomorrow.length > 0;
+    const testCount = testsTomorrow.length;
 
     return (
         <Popover>
@@ -53,8 +63,8 @@ export function UpcomingTestsNotice() {
                 <Button variant="ghost" size="icon" className={cn("relative rounded-full bg-secondary/50", hasTestTomorrow && "animate-wiggle")}>
                     <Bell className="h-5 w-5" />
                     {hasTestTomorrow && (
-                        <span className="absolute top-0 right-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-                            {testsTomorrow.length}
+                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+                            {testCount}
                         </span>
                     )}
                 </Button>
