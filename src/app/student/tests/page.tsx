@@ -102,7 +102,7 @@ export default function TestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, toast]);
 
   useEffect(() => {
     if (user) {
@@ -798,7 +798,7 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
         const accuracy = totalAttempted > 0 ? (totalCorrect / totalAttempted) * 100 : 0;
 
         const scoreOverTime = [...categoryTests].sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()).map(t => ({
-        date: new Date(a.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        date: new Date(t.test_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         name: t.name,
         score: ((t.total_marks_obtained / t.total_marks) * 100).toFixed(2),
         }));
