@@ -116,7 +116,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     const newCompletedState = !currentState;
     
     let progressExists = false;
-    const updatedProgress = data.progress.map(p => {
+    const updatedProgress = (data.progress || []).map(p => {
       if (p.chapter_id === chapterId && p.module_id === moduleId) {
         progressExists = true;
         return { ...p, completed: newCompletedState };
@@ -191,7 +191,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     onDataChange({ 
       ...data, 
       subjects: data.subjects.filter(s => s.id !== subjectId),
-      chapters: data.chapters.filter(c => c.subject_id !== subjectId)
+      chapters: (data.chapters || []).filter(c => c.subject_id !== subjectId)
     });
     
     const { error } = await supabase.from('subjects').delete().eq('id', subjectId);
@@ -217,7 +217,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist for this subject." });
       return;
     }
-    onDataChange({ ...data, chapters: [...data.chapters, newChapter] });
+    onDataChange({ ...data, chapters: [...(data.chapters || []), newChapter] });
     setNewChapterName("");
     setAddChapterOpen(false);
     toast({ title: "Chapter Added" });
@@ -226,7 +226,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const handleDeleteChapter = async (chapterId: number) => {
      if (!user || !data) return;
     const originalChapters = data.chapters;
-    onDataChange({ ...data, chapters: data.chapters.filter(c => c.id !== chapterId) });
+    onDataChange({ ...data, chapters: (data.chapters || []).filter(c => c.id !== chapterId) });
 
     const { error } = await supabase.from('chapters').delete().eq('id', chapterId);
     if (error) {
@@ -241,7 +241,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     if (!updatedChapterName.trim() || !editingChapter || !data) return;
     
     const originalChapters = data.chapters;
-    const updatedChapters = data.chapters.map(c => 
+    const updatedChapters = (data.chapters || []).map(c => 
         c.id === editingChapter.id ? { ...c, name: updatedChapterName.trim() } : c
     );
     onDataChange({ ...data, chapters: updatedChapters });
@@ -440,7 +440,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         {chapter.name}
                     </TableCell>
                     {data.modules.map(module => {
-                      const isChecked = !!data.progress.find(p => p.chapter_id === chapter.id && p.module_id === module.id)?.completed;
+                      const isChecked = !!(data.progress || []).find(p => p.chapter_id === chapter.id && p.module_id === module.id)?.completed;
                       return (
                         <TableCell key={module.id} className="text-center">
                             <Checkbox
@@ -477,5 +477,3 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     </Card>
   );
 }
-
-    
