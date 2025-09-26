@@ -1,13 +1,57 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Rocket, Target, BarChart, ArrowRight, BookOpen, Users } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Rocket, Target, BarChart, ArrowRight, BookOpen, Users, CheckCircle, Star, Quote } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function HomePage() {
+  const features = [
+    {
+      icon: <BarChart className="h-8 w-8 text-primary" />,
+      title: 'Detailed Analytics',
+      description: 'Visualize scores, track progress over time, and compare performance across subjects with our interactive charts.',
+    },
+    {
+      icon: <Users className="h-8 w-8 text-primary" />,
+      title: 'Parent-Student Sync',
+      description: 'Parents can securely link to their student\'s account to stay informed, provide support, and celebrate achievements.',
+    },
+    {
+      icon: <Target className="h-8 w-8 text-primary" />,
+      title: 'Goal Setting',
+      description: 'Set and track academic goals, from individual assignment scores to overall grade improvements for the semester.',
+    },
+     {
+      icon: <BookOpen className="h-8 w-8 text-primary" />,
+      title: 'Syllabus Tracking',
+      description: 'Break down your syllabus into chapters and modules, and visually track your completion of each part.',
+    },
+  ];
+
+  const testimonials = [
+    {
+      name: "Jessica M.",
+      role: "Student",
+      avatar: "https://i.pravatar.cc/150?img=1",
+      text: "PrepVerse gave me a clear roadmap. For the first time, I feel completely in control of my academic future. The analytics are a game-changer.",
+    },
+    {
+      name: "David Chen",
+      role: "Parent",
+      avatar: "https://i.pravatar.cc/150?img=2",
+      text: "As a parent, I'm more connected to my son's education than ever before, without being intrusive. It’s fostered a real sense of teamwork.",
+    },
+    {
+      name: "Alex R.",
+      role: "Student",
+      avatar: "https://i.pravatar.cc/150?img=3",
+      text: "The goal-setting feature is brilliant. It helped me focus my efforts and I saw a 15% improvement in my GPA in one semester.",
+    },
+  ];
+
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
+    <div className="flex flex-col min-h-dvh bg-background text-foreground">
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 max-w-screen-2xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2 font-bold text-xl">
@@ -29,34 +73,43 @@ export default function HomePage() {
       </header>
 
       <main className="flex-1">
-        <section className="relative w-full py-24 md:py-40 lg:py-48">
-          <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[radial-gradient(hsl(var(--muted))_1px,transparent_1px)] [background-size:32px_32px]"></div>
+        <section className="relative w-full pt-24 pb-32 md:pt-32 md:pb-40">
+           <div className="absolute top-0 left-0 -z-10 h-full w-full bg-background">
+             <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-[rgba(var(--primary-rgb),0.5)] opacity-50 blur-[80px]"></div>
+           </div>
           <div className="container text-center">
-            <h1 className="text-4xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl animate-fade-in-down">
-              <span className="bg-clip-text text-transparent bg-gradient-to-br from-foreground/80 via-foreground to-foreground/80">
-                Unlock Your Potential with PrepVerse
-              </span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-[700px] text-muted-foreground md:text-xl animate-fade-in-up">
-              The ultimate analytics platform for students and parents. Track progress, identify strengths, and conquer academic goals with precision.
-            </p>
-            <div className="mt-8 flex justify-center gap-4">
-              <Button size="lg" asChild>
-                <Link href="/signup">Start Your Journey</Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <Link href="#features">Explore Features</Link>
-              </Button>
+            <div className="animate-fade-in-down">
+                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl">
+                <span className="bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
+                    Conquer Your Exams
+                </span>
+                </h1>
+                <p className="mx-auto mt-6 max-w-[700px] text-muted-foreground md:text-xl">
+                The ultimate analytics platform for students and parents. Track progress, identify strengths, and achieve academic excellence with precision.
+                </p>
+                <div className="mt-8 flex justify-center gap-4">
+                <Button size="lg" asChild>
+                    <Link href="/signup">Start Your Journey</Link>
+                </Button>
+                <Button size="lg" variant="outline" asChild>
+                    <Link href="#features">Explore Features</Link>
+                </Button>
+                </div>
+            </div>
+            <div className="relative mt-16 animate-fade-in-up [animation-delay:0.3s]">
+                <div className="absolute -inset-2 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-lg"></div>
+                 <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
+                    <CardContent className="p-2">
+                        <img src="https://placehold.co/1200x640/1a1a1a/ffffff?text=App+Dashboard+Screenshot" alt="App Screenshot" className="rounded-lg"/>
+                    </CardContent>
+                </Card>
             </div>
           </div>
         </section>
 
-        <section id="features" className="w-full py-20 md:py-28 bg-background">
+        <section id="features" className="w-full py-20 md:py-28 bg-muted/20">
           <div className="container">
             <div className="mx-auto max-w-2xl text-center mb-16">
-              <Badge variant="outline" className="mb-4 text-sm font-semibold">
-                Core Features
-              </Badge>
               <h2 className="text-3xl font-bold tracking-tighter md:text-4xl">
                 The Future of Academic Analytics
               </h2>
@@ -64,89 +117,71 @@ export default function HomePage() {
                 PrepVerse provides unparalleled insights into the learning journey.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-               <Card className="bg-card/50 backdrop-blur-sm border-white/10 transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10">
-                <CardHeader className="flex flex-row items-center gap-4">
-                   <div className="p-3 rounded-full bg-primary/10 text-primary">
-                     <BarChart className="h-6 w-6" />
-                   </div>
-                   <CardTitle>Detailed Analytics</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">
-                    Visualize scores, track progress over time, and compare performance across subjects with our interactive charts.
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="bg-card/50 backdrop-blur-sm border-white/10 transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10">
-                 <CardHeader className="flex flex-row items-center gap-4">
-                   <div className="p-3 rounded-full bg-primary/10 text-primary">
-                     <Users className="h-6 w-6" />
-                   </div>
-                   <CardTitle>Parent-Student Sync</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">
-                    Parents can securely link to their student's account to stay informed, provide support, and celebrate achievements.
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="bg-card/50 backdrop-blur-sm border-white/10 transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10">
-                 <CardHeader className="flex flex-row items-center gap-4">
-                   <div className="p-3 rounded-full bg-primary/10 text-primary">
-                     <Target className="h-6 w-6" />
-                   </div>
-                   <CardTitle>Goal Setting</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">
-                    Set and track academic goals, from individual assignment scores to overall grade improvements for the semester.
-                  </p>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+               {features.map((feature, i) => (
+                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${0.1 * (i + 1)}s`}}>
+                    <Card className="bg-background/50 h-full transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:shadow-primary/10">
+                        <CardHeader className="flex flex-col items-center text-center">
+                        <div className="p-4 rounded-full bg-primary/10 mb-4">
+                            {feature.icon}
+                        </div>
+                        <CardTitle>{feature.title}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-center">
+                        <p className="text-muted-foreground text-sm">
+                            {feature.description}
+                        </p>
+                        </CardContent>
+                    </Card>
+                  </div>
+               ))}
             </div>
           </div>
         </section>
 
-        <section className="w-full py-20 md:py-28 bg-muted/20">
+        <section className="w-full py-20 md:py-28">
           <div className="container">
             <div className="max-w-2xl mx-auto text-center mb-12">
                <h2 className="text-3xl font-bold tracking-tighter">Loved by High-Achievers</h2>
                <p className="text-muted-foreground mt-2 md:text-lg">Don't just take our word for it. Here's what others are saying.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              <Card className="border-border/50 bg-transparent shadow-none">
-                <CardContent className="pt-6">
-                  <p className="italic text-foreground/80">"PrepVerse gave me a clear roadmap. For the first time, I feel completely in control of my academic future. The analytics are a game-changer."</p>
-                  <p className="font-bold text-right mt-4">- Jessica M., Student</p>
-                </CardContent>
-              </Card>
-              <Card className="border-border/50 bg-transparent shadow-none">
-                <CardContent className="pt-6">
-                  <p className="italic text-foreground/80">"As a parent, I'm more connected to my son's education than ever before, without being intrusive. It’s fostered a real sense of teamwork."</p>
-                  <p className="font-bold text-right mt-4">- David Chen, Parent</p>
-                </CardContent>
-              </Card>
-              <Card className="border-border/50 bg-transparent shadow-none">
-                <CardContent className="pt-6">
-                  <p className="italic text-foreground/80">"The goal-setting feature is brilliant. It helped me focus my efforts and I saw a 15% improvement in my GPA in one semester."</p>
-                   <p className="font-bold text-right mt-4">- Alex R., Student</p>
-                </CardContent>
-              </Card>
+              {testimonials.map((testimonial, i) => (
+                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${0.1 * (i + 1)}s`}}>
+                    <Card className="h-full bg-transparent shadow-none border-border/50 flex flex-col">
+                        <CardContent className="pt-6 flex-grow flex flex-col">
+                          <Quote className="w-8 h-8 text-primary/50 mb-4" />
+                          <p className="italic text-foreground/80 flex-grow">"{testimonial.text}"</p>
+                        </CardContent>
+                        <CardHeader className="flex flex-row items-center gap-4 pt-4">
+                           <Avatar>
+                               <AvatarImage src={testimonial.avatar} alt={testimonial.name} />
+                               <AvatarFallback>{testimonial.name.charAt(0)}</AvatarFallback>
+                           </Avatar>
+                           <div>
+                               <p className="font-bold">{testimonial.name}</p>
+                               <p className="text-sm text-muted-foreground">{testimonial.role}</p>
+                           </div>
+                        </CardHeader>
+                    </Card>
+                  </div>
+              ))}
             </div>
           </div>
         </section>
 
         <section className="container py-20 md:py-28 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">Ready to Excel?</h2>
-          <p className="mt-4 mb-8 max-w-xl mx-auto text-muted-foreground md:text-lg">
-            Join PrepVerse today and transform your academic journey. It's time to take control and achieve your goals.
-          </p>
-          <Button size="lg" asChild className="group">
-            <Link href="/signup">
-                Sign Up Now for Free <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-          </Button>
+          <div className="max-w-2xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">Ready to Excel?</h2>
+            <p className="mt-4 mb-8 max-w-xl mx-auto text-muted-foreground md:text-lg">
+                Join PrepVerse today and transform your academic journey. It's time to take control and achieve your goals.
+            </p>
+            <Button size="lg" asChild className="group text-lg py-7 px-8">
+                <Link href="/signup">
+                    Sign Up Now for Free <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
+                </Link>
+            </Button>
+          </div>
         </section>
       </main>
 
