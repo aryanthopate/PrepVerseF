@@ -18,7 +18,7 @@ export default function FeaturesPage() {
       icon: <BarChart className="h-6 w-6 text-primary" />,
       title: 'Dynamic Dashboard',
       description: 'Get an instant overview of your academic performance, daily goals, upcoming tests, and syllabus progress in one centralized hub.',
-      imgSrc: "/img/dashplacehold.png",
+      imgSrc: "/img/features-1.png",
       width: 1200,
       height: 675,
       dataAiHint: "dashboard analytics"
@@ -28,7 +28,7 @@ export default function FeaturesPage() {
       icon: <Target className="h-6 w-6 text-primary" />,
       title: 'Advanced Goal Setting',
       description: 'Set daily goals and track your consistency with a visual heatmap. Our analytics help you understand your goal-setting habits over time.',
-      imgSrc: "/img/features-1.png",
+      imgSrc: "/img/features-2.png",
       width: 1200,
       height: 675,
       dataAiHint: "goal setting"
@@ -38,7 +38,7 @@ export default function FeaturesPage() {
       icon: <BookOpen className="h-6 w-6 text-primary" />,
       title: 'Interactive Progress Grid',
       description: 'Break down your entire syllabus by subject, chapter, and module. Check off items as you complete them and visually track your completion.',
-      imgSrc: "/img/features-2.png",
+      imgSrc: "/img/features-3.png",
        width: 1200,
       height: 675,
       dataAiHint: "study checklist"
@@ -48,7 +48,7 @@ export default function FeaturesPage() {
       icon: <HelpCircle className="h-6 w-6 text-primary" />,
       title: 'Intelligent Question Log',
       description: 'Log every question you solve. Our AI analyzes your accuracy by subject and chapter to identify your strengths and focus areas.',
-      imgSrc: "/img/features-3.png",
+      imgSrc: "/img/features-4.png",
        width: 1200,
       height: 675,
       dataAiHint: "data analysis"
@@ -58,7 +58,7 @@ export default function FeaturesPage() {
       icon: <FileText className="h-6 w-6 text-primary" />,
       title: 'In-Depth Test Analysis',
       description: 'Record mock test results to analyze your scores, accuracy, and performance over time. Categorize tests to track progress for specific exams.',
-      imgSrc: "/img/features-4.png",
+      imgSrc: "/img/features-5.png",
        width: 1200,
       height: 675,
       dataAiHint: "test results"
@@ -71,7 +71,7 @@ export default function FeaturesPage() {
       icon: <Users className="h-6 w-6 text-primary" />,
       title: 'Seamless Parent-Student Sync',
       description: 'Parents can securely link their account to their child\'s to view progress, stay informed, and provide encouragement and support.',
-      imgSrc: "/img/features-5.png",
+      imgSrc: "/img/features-6.png",
       width: 1200,
       height: 675,
       dataAiHint: "parent child"
@@ -81,7 +81,7 @@ export default function FeaturesPage() {
       icon: <BarChart className="h-6 w-6 text-primary" />,
       title: 'Parent Dashboard',
       description: 'Get a clear, read-only view of your child\'s academic progress, including syllabus completion, test scores, and goal consistency.',
-      imgSrc: "/img/features-6.png",
+      imgSrc: "/img/dashplacehold.png",
        width: 1200,
       height: 675,
       dataAiHint: "dashboard analytics"
@@ -111,7 +111,7 @@ export default function FeaturesPage() {
         <section className="relative w-full pt-24 pb-20 md:pt-32 md:pb-28">
           <div className="absolute top-0 left-0 -z-10 h-full w-full bg-background">
             <div className="absolute bottom-0 left-[-20%] right-auto top-auto h-[500px] w-[500px] -translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
-            <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+            <div className="absolute bottom-auto left-auto right-[-20%] top-auto h-[500px] w-[500px] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
            </div>
           <div className="container text-center animate-fade-in-down">
             <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm font-medium text-primary mb-4">Core Features</div>
@@ -137,26 +137,24 @@ export default function FeaturesPage() {
                     </Tabs>
                 </div>
             
-                <div className="flex justify-center mb-12">
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
-                    {activeFeatureSet.map(feature => (
-                      <button 
-                        key={feature.id}
-                        onClick={() => setActiveFeature(feature)}
-                        className={cn(
-                          "group flex flex-col items-center justify-center text-center p-4 rounded-lg transition-all duration-300",
-                          activeFeature?.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
-                        )}
-                      >
-                        <div className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-background transition-all duration-300",
-                          activeFeature?.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
-                        )}>
-                          {feature.icon}
-                        </div>
-                        <h3 className="mt-4 text-sm font-semibold">{feature.title}</h3>
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap justify-center gap-2 mb-12">
+                  {activeFeatureSet.map(feature => (
+                    <button 
+                      key={feature.id}
+                      onClick={() => setActiveFeature(feature)}
+                      className={cn(
+                        "group flex flex-col items-center justify-center text-center p-4 rounded-lg transition-all duration-300 w-32",
+                        activeFeature?.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
+                      )}
+                    >
+                      <div className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-background transition-all duration-300",
+                        activeFeature?.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
+                      )}>
+                        {feature.icon}
+                      </div>
+                      <h3 className="mt-4 text-sm font-semibold">{feature.title}</h3>
+                    </button>
+                  ))}
                 </div>
                 
                 {activeFeature && (
