@@ -48,6 +48,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { ThemeToggle } from "./theme-toggle";
+import { Textarea } from "./ui/textarea";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -107,6 +108,8 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
     const activeItem = allItems.find(item => pathname.startsWith(item.href));
     return activeItem ? activeItem.label : "Dashboard";
   };
+  
+  const [dailyGoal, setDailyGoal] = React.useState("");
 
   return (
     <SidebarProvider>
@@ -150,7 +153,28 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter className="mt-auto group-[[data-state=collapsed]]:hidden">
+        <SidebarFooter className="mt-auto group-[[data-state=collapsed]]:hidden space-y-2">
+            {!isParent && (
+              <Card className="bg-muted/30">
+                <CardHeader className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-primary">
+                        <Target className="h-5 w-5" />
+                    </div>
+                    <CardTitle className="text-base">Today's Goal</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <Textarea 
+                    placeholder="What will you accomplish today?" 
+                    className="mb-2 bg-background min-h-[60px] text-xs"
+                    value={dailyGoal}
+                    onChange={(e) => setDailyGoal(e.target.value)}
+                  />
+                  <Button size="sm" className="w-full" onClick={() => alert("Goal Saved: " + dailyGoal)}>Save Goal</Button>
+                </CardContent>
+              </Card>
+            )}
            <Card className="bg-primary/10 border-primary/20 text-center">
               <CardContent className="p-4">
                 <div className="mx-auto mb-3 h-12 w-12 flex items-center justify-center rounded-full bg-primary/20 text-primary">
