@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -38,9 +39,9 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Trash, PlusCircle, Plus } from 'lucide-react';
+import { Trash, PlusCircle, Plus, Edit } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { ProgressData } from '@/hooks/use-progress-data';
+import { Chapter, ProgressData } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
 
 
@@ -66,6 +67,10 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const [isAddChapterOpen, setAddChapterOpen] = useState(false);
   const [isAddSubjectOpen, setAddSubjectOpen] = useState(false);
 
+  const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
+  const [isEditChapterOpen, setEditChapterOpen] = useState(false);
+  const [updatedChapterName, setUpdatedChapterName] = useState("");
+
   useEffect(() => {
     setData(initialData);
     if (initialData?.subjects && initialData.subjects.length > 0) {
@@ -82,6 +87,16 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       setChapterSubjectId(activeSubjectId);
     }
   }, [isAddChapterOpen, activeSubjectId])
+
+  useEffect(() => {
+    if (editingChapter) {
+        setUpdatedChapterName(editingChapter.name);
+        setEditChapterOpen(true);
+    } else {
+        setEditChapterOpen(false);
+        setUpdatedChapterName("");
+    }
+  }, [editingChapter]);
 
   const activeChapters = useMemo(() => {
     return data?.chapters.filter(c => c.subject_id === activeSubjectId) || [];
@@ -222,6 +237,30 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     }
   }
 
+  const handleUpdateChapter = async () => {
+    if (!updatedChapterName.trim() || !editingChapter || !data) return;
+    
+    const originalChapters = data.chapters;
+    const updatedChapters = data.chapters.map(c => 
+        c.id === editingChapter.id ? { ...c, name: updatedChapterName.trim() } : c
+    );
+    onDataChange({ ...data, chapters: updatedChapters });
+    setEditingChapter(null);
+
+    const { error } = await supabase
+      .from('chapters')
+      .update({ name: updatedChapterName.trim() })
+      .eq('id', editingChapter.id);
+
+    if (error) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to update chapter." });
+      onDataChange({ ...data, chapters: originalChapters });
+    } else {
+      toast({ title: "Chapter Updated" });
+    }
+  };
+
+
   return (
     <Card>
       <CardHeader>
@@ -325,6 +364,28 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
           </>
         )}
 
+        {/* Dialog for editing a chapter */}
+        <Dialog open={isEditChapterOpen} onOpenChange={(isOpen) => !isOpen && setEditingChapter(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Chapter Name</DialogTitle>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <Label htmlFor="edit-chapter-name">Chapter Name</Label>
+                    <Input 
+                        id="edit-chapter-name"
+                        value={updatedChapterName}
+                        onChange={(e) => setUpdatedChapterName(e.target.value)}
+                    />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setEditingChapter(null)}>Cancel</Button>
+                    <Button onClick={handleUpdateChapter}>Save Changes</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+
         <div className="overflow-x-auto">
             <Table>
             <TableHeader>
@@ -370,7 +431,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 {data.modules.map(module => (
                     <TableHead key={module.id} className="text-center font-bold">{module.name}</TableHead>
                 ))}
-                {!isReadOnly && <TableHead className="w-12"></TableHead>}
+                {!isReadOnly && <TableHead className="w-24"></TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -393,7 +454,10 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                       )
                     })}
                     {!isReadOnly && (
-                      <TableCell>
+                      <TableCell className="flex items-center gap-1">
+                          <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => setEditingChapter(chapter)}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
                           <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDeleteChapter(chapter.id)}>
                             <Trash className="h-4 w-4" />
                           </Button>
