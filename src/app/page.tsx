@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -92,7 +93,7 @@ export default function HomePage() {
                     <Link href="/signup">Start Your Journey</Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
-                    <Link href="#features">Explore Features</Link>
+                    <Link href="/features">Explore Features</Link>
                 </Button>
                 </div>
             </div>
@@ -119,7 +120,7 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                {features.map((feature, i) => (
-                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${0.1 * (i + 1)}s`}}>
+                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${'0.1' * (i + 1)}s`}}>
                     <Card className="bg-background/50 h-full transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:shadow-primary/10">
                         <CardHeader className="flex flex-col items-center text-center">
                         <div className="p-4 rounded-full bg-primary/10 mb-4">
@@ -147,7 +148,7 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {testimonials.map((testimonial, i) => (
-                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${0.1 * (i + 1)}s`}}>
+                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${'0.1' * (i + 1)}s`}}>
                     <Card className="h-full bg-transparent shadow-none border-border/50 flex flex-col">
                         <CardContent className="pt-6 flex-grow flex flex-col">
                           <Quote className="w-8 h-8 text-primary/50 mb-4" />
@@ -193,8 +194,8 @@ export default function HomePage() {
           <div className="flex gap-4">
              <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
              <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contact</Link>
-             <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Privacy Policy</Link>
-             <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Terms of Service</Link>
+             <Link href="/features" className="text-sm text-muted-foreground hover:text-primary">Features</Link>
+             <Link href="/how-to-use" className="text-sm text-muted-foreground hover:text-primary">How to Use</Link>
           </div>
         </div>
       </footer>

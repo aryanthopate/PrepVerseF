@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -126,8 +127,8 @@ export default function ContactPage() {
           <div className="flex gap-4">
              <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
              <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contact</Link>
-             <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Privacy Policy</Link>
-             <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Terms of Service</Link>
+             <Link href="/features" className="text-sm text-muted-foreground hover:text-primary">Features</Link>
+             <Link href="/how-to-use" className="text-sm text-muted-foreground hover:text-primary">How to Use</Link>
           </div>
         </div>
       </footer>

@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -117,7 +118,7 @@ export default function AboutPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                {teamMembers.map((member, i) => (
-                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${0.1 * (i + 1)}s`}}>
+                  <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${'0.1' * (i + 1)}s`}}>
                     <Card className="bg-background/50 h-full text-center">
                         <CardContent className="pt-6">
                             <Avatar className="h-24 w-24 mx-auto mb-4 border-4 border-background ring-2 ring-primary">
@@ -146,8 +147,8 @@ export default function AboutPage() {
           <div className="flex gap-4">
              <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
              <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contact</Link>
-             <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Privacy Policy</Link>
-             <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Terms of Service</Link>
+             <Link href="/features" className="text-sm text-muted-foreground hover:text-primary">Features</Link>
+             <Link href="/how-to-use" className="text-sm text-muted-foreground hover:text-primary">How to Use</Link>
           </div>
         </div>
       </footer>
