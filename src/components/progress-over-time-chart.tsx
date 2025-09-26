@@ -1,7 +1,7 @@
 
 "use client";
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -13,7 +13,7 @@ import {
   Legend,
   Scatter,
 } from 'recharts';
-import { format } from 'date-fns';
+import { format, getMonth, getYear } from 'date-fns';
 
 interface ChartDataItem {
   date: string; // YYYY-MM-DD
@@ -29,6 +29,7 @@ export interface ProgressOverTimeData {
 
 interface ProgressOverTimeChartProps {
   data: ProgressOverTimeData | null;
+  selectedMonth: Date;
 }
 
 const COLORS = [
@@ -43,18 +44,29 @@ const COLORS = [
 
 const tickFormatter = (tick: string, index: number) => {
     if (index % 2 !== 0) return '';
-    return format(new Date(tick), 'MMM dd');
+    return format(new Date(tick), 'dd');
 }
 
 
-export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
+export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeChartProps) {
 
-  const processedData = (data?.chartData || []).map(item => ({
-      date: item.date,
-      ...item.subjects
-  }));
+  const processedData = useMemo(() => {
+    if (!data?.chartData) {
+      return [];
+    }
+
+    const monthData = data.chartData.filter(item => {
+        const itemDate = new Date(item.date);
+        return itemDate.getUTCFullYear() === getYear(selectedMonth) && itemDate.getUTCMonth() === getMonth(selectedMonth);
+    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    
+    return monthData.map(item => ({
+        date: item.date,
+        ...item.subjects
+    }));
+  }, [data, selectedMonth]);
   
-  if (!data || processedData.length === 0) {
+  if (processedData.length === 0) {
     return (
         <div className="h-[350px] flex items-center justify-center text-muted-foreground">
             <p>Not enough data to display the progress chart for this month.</p>
@@ -62,7 +74,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
     );
   }
 
-  const { subjectNames } = data;
+  const subjectNames = data?.subjectNames || [];
   const showLine = processedData.length > 1;
 
   return (
@@ -122,3 +134,5 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
     </div>
   );
 }
+
+    

@@ -183,22 +183,6 @@ export default function StudentDashboard() {
         count: item.count
       }));
   }, [data?.questions_last_7_days]);
-
-  const progressForCurrentMonth: ProgressOverTimeData | null = useMemo(() => {
-    if (!data?.progress_over_time?.chartData) {
-      return { chartData: [], subjectNames: [] };
-    }
-
-    const monthData = data.progress_over_time.chartData.filter(item => {
-        const itemDate = new Date(item.date);
-        return itemDate.getUTCFullYear() === getYear(heatmapMonth) && itemDate.getUTCMonth() === getMonth(heatmapMonth);
-    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    
-    return {
-        chartData: monthData,
-        subjectNames: data.progress_over_time.subjectNames,
-    };
-  }, [data?.progress_over_time, heatmapMonth]);
   
 
   if (loading || !data) {
@@ -451,7 +435,7 @@ export default function StudentDashboard() {
                 </div>
             </CardHeader>
             <CardContent>
-                <ProgressOverTimeChart data={progressForCurrentMonth} />
+                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={heatmapMonth} />
             </CardContent>
         </Card>
 
@@ -503,3 +487,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
