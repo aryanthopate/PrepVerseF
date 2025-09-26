@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Rocket, Target, Users, ArrowRight, Eye, Lightbulb, Heart } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { MarketingHeader } from '@/components/marketing-header';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function AboutPage() {
@@ -30,25 +30,7 @@ export default function AboutPage() {
 
   return (
     <div className="flex flex-col min-h-dvh bg-background text-foreground">
-      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-16 max-w-screen-2xl items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-            <Rocket className="h-7 w-7 text-primary" />
-            <span>PrepVerse</span>
-          </Link>
-          <nav className="flex items-center gap-2">
-            <ThemeToggle />
-            <Button variant="ghost" asChild>
-              <Link href="/login">Login</Link>
-            </Button>
-            <Button asChild className="group bg-primary text-primary-foreground hover:bg-primary/90">
-              <Link href="/signup">
-                Get Started <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main className="flex-1">
         <section className="w-full pt-24 pb-20 md:pt-32 md:pb-28 bg-muted/20">
