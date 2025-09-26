@@ -15,7 +15,7 @@ export default function FeaturesPage() {
   const studentFeatures = [
     {
       id: 'dashboard',
-      icon: <BarChart className="h-6 w-6 text-primary" />,
+      icon: <BarChart className="h-6 w-6" />,
       title: 'Dynamic Dashboard',
       description: 'Get an instant overview of your academic performance, daily goals, upcoming tests, and syllabus progress in one centralized hub.',
       imgSrc: "/img/features-1.png",
@@ -25,7 +25,7 @@ export default function FeaturesPage() {
     },
     {
       id: 'goals',
-      icon: <Target className="h-6 w-6 text-primary" />,
+      icon: <Target className="h-6 w-6" />,
       title: 'Advanced Goal Setting',
       description: 'Set daily goals and track your consistency with a visual heatmap. Our analytics help you understand your goal-setting habits over time.',
       imgSrc: "/img/features-2.png",
@@ -35,7 +35,7 @@ export default function FeaturesPage() {
     },
     {
       id: 'progress',
-      icon: <BookOpen className="h-6 w-6 text-primary" />,
+      icon: <BookOpen className="h-6 w-6" />,
       title: 'Interactive Progress Grid',
       description: 'Break down your entire syllabus by subject, chapter, and module. Check off items as you complete them and visually track your completion.',
       imgSrc: "/img/features-3.png",
@@ -45,7 +45,7 @@ export default function FeaturesPage() {
     },
     {
       id: 'questions',
-      icon: <HelpCircle className="h-6 w-6 text-primary" />,
+      icon: <HelpCircle className="h-6 w-6" />,
       title: 'Intelligent Question Log',
       description: 'Log every question you solve. Our AI analyzes your accuracy by subject and chapter to identify your strengths and focus areas.',
       imgSrc: "/img/features-4.png",
@@ -55,7 +55,7 @@ export default function FeaturesPage() {
     },
     {
       id: 'tests',
-      icon: <FileText className="h-6 w-6 text-primary" />,
+      icon: <FileText className="h-6 w-6" />,
       title: 'In-Depth Test Analysis',
       description: 'Record mock test results to analyze your scores, accuracy, and performance over time. Categorize tests to track progress for specific exams.',
       imgSrc: "/img/features-5.png",
@@ -68,7 +68,7 @@ export default function FeaturesPage() {
   const parentFeatures = [
     {
       id: 'sync',
-      icon: <Users className="h-6 w-6 text-primary" />,
+      icon: <Users className="h-6 w-6" />,
       title: 'Seamless Parent-Student Sync',
       description: 'Parents can securely link their account to their child\'s to view progress, stay informed, and provide encouragement and support.',
       imgSrc: "/img/features-6.png",
@@ -78,7 +78,7 @@ export default function FeaturesPage() {
     },
      {
       id: 'parent_dashboard',
-      icon: <BarChart className="h-6 w-6 text-primary" />,
+      icon: <BarChart className="h-6 w-6" />,
       title: 'Parent Dashboard',
       description: 'Get a clear, read-only view of your child\'s academic progress, including syllabus completion, test scores, and goal consistency.',
       imgSrc: "/img/dashplacehold.png",
@@ -127,61 +127,58 @@ export default function FeaturesPage() {
         </section>
         
         <section className="w-full py-20 md:py-28">
-            <div className="container max-w-6xl">
-                <div className="flex justify-center mb-12">
-                   <Tabs defaultValue="student" onValueChange={handleViewChange} className="w-auto">
-                      <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="student">For Students</TabsTrigger>
-                        <TabsTrigger value="parent">For Parents</TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                </div>
-            
-                <div className="flex flex-wrap justify-center gap-4 mb-12">
-                  {activeFeatureSet.map(feature => (
-                    <button 
-                      key={feature.id}
-                      onClick={() => setActiveFeature(feature)}
-                      className={cn(
-                        "group flex flex-col items-center justify-center text-center p-4 rounded-lg transition-all duration-300 w-32",
-                        activeFeature?.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
-                      )}
-                    >
-                      <div className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-background transition-all duration-300",
-                        activeFeature?.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
+          <div className="container max-w-7xl">
+            <div className="flex justify-center mb-12">
+              <Tabs defaultValue="student" onValueChange={handleViewChange} className="w-auto">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="student">For Students</TabsTrigger>
+                  <TabsTrigger value="parent">For Parents</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-12 lg:gap-16 items-center">
+              <div className="space-y-4">
+                {activeFeatureSet.map(feature => (
+                  <button 
+                    key={feature.id}
+                    onClick={() => setActiveFeature(feature)}
+                    className={cn(
+                      "w-full text-left p-6 rounded-lg transition-all duration-300",
+                      activeFeature?.id === feature.id ? 'bg-primary/10 border-primary/20 border' : 'hover:bg-muted/50'
+                    )}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={cn("flex h-12 w-12 items-center justify-center rounded-lg bg-background flex-shrink-0",
+                        activeFeature?.id === feature.id ? 'bg-primary/20 text-primary' : ''
                       )}>
                         {feature.icon}
                       </div>
-                      <h3 className="mt-4 text-sm font-semibold">{feature.title}</h3>
-                    </button>
-                  ))}
-                </div>
-                
-                {activeFeature && (
-                  <div key={activeFeature.id} className="text-center animate-fade-in-up">
-                      <div className="max-w-2xl mx-auto mb-12">
-                          <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl">{activeFeature.title}</h2>
-                          <p className="mt-4 text-muted-foreground md:text-lg">
-                             {activeFeature.description}
-                          </p>
-                           <Button asChild variant="link" className="mt-2 p-0 h-auto text-lg">
-                              <Link href="/how-to-use">Learn how to use this feature <ArrowRight className="ml-2 h-5 w-5"/></Link>
-                          </Button>
+                      <div>
+                        <h3 className="text-lg font-bold">{feature.title}</h3>
+                        <p className="text-sm text-muted-foreground mt-1">{feature.description}</p>
                       </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
 
-                      <div className="relative max-w-4xl mx-auto">
-                         <div className="absolute -inset-8 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-xl -z-10 animate-fade-in [animation-delay:0.2s]"></div>
-                         <Image 
-                          src={activeFeature.imgSrc} 
-                          alt={activeFeature.title} 
-                          width={activeFeature.width}
-                          height={activeFeature.height}
-                          className="rounded-xl shadow-2xl shadow-primary/10" 
-                          data-ai-hint={activeFeature.dataAiHint} />
-                      </div>
+              {activeFeature && (
+                <div key={activeFeature.id} className="relative animate-fade-in">
+                  <div className="relative">
+                     <div className="absolute -inset-8 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-xl -z-10 animate-fade-in [animation-delay:0.2s]"></div>
+                     <Image 
+                      src={activeFeature.imgSrc} 
+                      alt={activeFeature.title} 
+                      width={activeFeature.width}
+                      height={activeFeature.height}
+                      className="rounded-xl shadow-2xl shadow-primary/10" 
+                      data-ai-hint={activeFeature.dataAiHint} />
                   </div>
-                )}
+                </div>
+              )}
             </div>
+          </div>
         </section>
 
         <section className="container py-20 md:py-28 text-center">
