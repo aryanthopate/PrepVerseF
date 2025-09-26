@@ -64,7 +64,7 @@ export default function GoalPage() {
 
     const goalsForSelectedDate = useMemo(() => {
         if (!data) return [];
-        return data.all_goals.filter(g => isEqual(startOfDay(new Date(g.created_at)), selectedDate));
+        return (data.all_goals || []).filter(g => isEqual(startOfDay(new Date(g.created_at)), selectedDate));
     }, [data, selectedDate]);
     
     const handleAddOrUpdateGoal = async () => {
@@ -133,7 +133,7 @@ export default function GoalPage() {
     };
     
     const analytics = useMemo(() => {
-        if (!data) return null;
+        if (!data || !data.all_goals) return null;
         
         const goalsByDay = data.all_goals.reduce((acc, goal) => {
             const date = format(startOfDay(new Date(goal.created_at)), 'yyyy-MM-dd');
@@ -337,7 +337,7 @@ export default function GoalPage() {
                     </Card>
                      <Card>
                         <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Completion Rate</CardTitle></CardHeader>
-                        <CardContent><p className="text-2xl font-bold">{analytics?.overallCompletionRate.toFixed(1) || 0}%</p></CardContent>
+                        <CardContent><p className="text-2xl font-bold">{(analytics?.overallCompletionRate || 0).toFixed(1)}%</p></CardContent>
                     </Card>
                   </div>
 
