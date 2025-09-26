@@ -39,10 +39,10 @@ export interface TestCategory {
 }
 
 interface TestAnalyticsData {
-  subjects: Subject[];
-  chapters: Chapter[];
-  tests: TestResult[];
-  categories: TestCategory[];
+  subjects: Subject[] | null;
+  chapters: Chapter[] | null;
+  tests: TestResult[] | null;
+  categories: TestCategory[] | null;
 }
 
 const ACCURACY_COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))', 'hsl(var(--muted-foreground) / 0.5)'];
@@ -295,9 +295,9 @@ export default function TestsPage() {
               <CardDescription>Log and analyze your mock test performance.</CardDescription>
             </div>
             <AddTestDialog
-              subjects={data.subjects}
-              chapters={data.chapters}
-              categories={data.categories}
+              subjects={data.subjects || []}
+              chapters={data.chapters || []}
+              categories={data.categories || []}
               onTestSaved={handleTestSaved}
               isOpen={isAddTestDialogOpen}
               setIsOpen={setAddTestDialogOpen}
@@ -618,7 +618,7 @@ export default function TestsPage() {
                 </Button>
               </div>
             ))}
-            {data.categories.length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
+            {(data.categories || []).length === 0 && <p className="text-sm text-muted-foreground">No categories created yet.</p>}
           </CardContent>
         </Card>
 
@@ -680,7 +680,7 @@ export default function TestsPage() {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Categories</SelectItem>
-                            {data.categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                            {(data.categories || []).map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                         </SelectContent>
                     </Select>
 
@@ -703,7 +703,7 @@ export default function TestsPage() {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Subjects</SelectItem>
-                            {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                            {(data.subjects || []).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                         </SelectContent>
                     </Select>
 
@@ -895,3 +895,5 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
         </Dialog>
     )
 }
+
+    

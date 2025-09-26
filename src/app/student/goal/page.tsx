@@ -28,7 +28,7 @@ interface Goal {
 }
 
 interface GoalAnalyticsData {
-  all_goals: Goal[];
+  all_goals: Goal[] | null;
 }
 
 export default function GoalPage() {
@@ -63,7 +63,7 @@ export default function GoalPage() {
     }, [user, fetchData]);
 
     const goalsForSelectedDate = useMemo(() => {
-        if (!data) return [];
+        if (!data || !data.all_goals) return [];
         return (data.all_goals || []).filter(g => isEqual(startOfDay(new Date(g.created_at)), selectedDate));
     }, [data, selectedDate]);
     
@@ -135,7 +135,7 @@ export default function GoalPage() {
     const analytics = useMemo(() => {
         if (!data || !data.all_goals) return null;
         
-        const goalsByDay = data.all_goals.reduce((acc, goal) => {
+        const goalsByDay = (data.all_goals || []).reduce((acc, goal) => {
             const date = format(startOfDay(new Date(goal.created_at)), 'yyyy-MM-dd');
             if (!acc[date]) {
                 acc[date] = { set: 0, completed: 0 };
@@ -151,8 +151,8 @@ export default function GoalPage() {
             .map(([date, counts]) => ({ date, ...counts }))
             .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         
-        const totalSet = data.all_goals.length;
-        const totalCompleted = data.all_goals.filter(g => g.is_completed).length;
+        const totalSet = (data.all_goals || []).length;
+        const totalCompleted = (data.all_goals || []).filter(g => g.is_completed).length;
         const overallCompletionRate = totalSet > 0 ? (totalCompleted / totalSet) * 100 : 0;
         
         return { chartData, totalSet, totalCompleted, overallCompletionRate, goalsByDay };

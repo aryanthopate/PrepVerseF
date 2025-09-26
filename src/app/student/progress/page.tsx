@@ -5,7 +5,6 @@ import { ProgressGrid } from "@/components/progress-grid";
 import { useAuth } from "@/context/auth-context";
 import { useProgressData } from "@/hooks/use-progress-data";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect } from "react";
 
 export default function ProgressPage() {
   const { user } = useAuth();
@@ -36,3 +35,5 @@ export default function ProgressPage() {
     </DashboardLayout>
   );
 }
+
+    

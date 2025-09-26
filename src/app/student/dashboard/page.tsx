@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -83,7 +83,7 @@ export default function StudentDashboard() {
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
   const [progressView, setProgressView] = useState('overall');
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     
@@ -119,14 +119,13 @@ export default function StudentDashboard() {
     }
     
     setLoading(false);
-  }
+  }, [user, toast]);
 
   useEffect(() => {
     if (user) {
       fetchData();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user, fetchData]);
 
   const handleGoalToggle = async (goalId: number, currentStatus: boolean) => {
     const newStatus = !currentStatus;
@@ -417,7 +416,7 @@ export default function StudentDashboard() {
                 </CardHeader>
                 <CardContent className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                        <RechartsBarChart data={data.questions_last_7_days}>
+                        <RechartsBarChart data={data.questions_last_7_days || []}>
                            <defs><linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} /><stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} /></linearGradient></defs>
                             <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false}/>
                             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false}/>
@@ -431,7 +430,7 @@ export default function StudentDashboard() {
                 <CardHeader><CardTitle>Upcoming Tests</CardTitle><CardDescription>Stay prepared for what's next.</CardDescription></CardHeader>
                 <CardContent>
                     {(data.upcoming_tests || []).length > 0 ? (
-                        <ScrollArea className={cn(data.upcoming_tests.length > 3 ? "h-[230px]" : "")}>
+                        <ScrollArea className={cn((data.upcoming_tests || []).length > 3 ? "h-[230px]" : "")}>
                             <div className="space-y-4">
                               {(data.upcoming_tests || []).map(test => (
                                 <div key={test.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">

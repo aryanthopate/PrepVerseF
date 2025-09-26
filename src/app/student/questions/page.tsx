@@ -43,11 +43,11 @@ import { TestCategory, TestResult } from '@/app/student/tests/page';
 
 
 interface QuestionAnalyticsData {
-  subjects: Subject[];
-  chapters: Chapter[];
-  logs: QuestionLog[];
-  categories: TestCategory[];
-  tests: TestResult[];
+  subjects: Subject[] | null;
+  chapters: Chapter[] | null;
+  logs: QuestionLog[] | null;
+  categories: TestCategory[] | null;
+  tests: TestResult[] | null;
 }
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--destructive))'];
@@ -962,12 +962,5 @@ export default function QuestionsPage() {
     </DashboardLayout>
   );
 }
-
-    
-
-    
-
-
-
 
     
