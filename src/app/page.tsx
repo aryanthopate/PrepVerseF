@@ -2,6 +2,7 @@
 "use client";
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Rocket, Target, BarChart, ArrowRight, BookOpen, Users, CheckCircle, Star, Quote } from 'lucide-react';
@@ -57,11 +58,11 @@ export default function HomePage() {
   ];
   
   const carouselImages = [
-    { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard" },
-    { src: "/img/features-1.png", alt: "Features Page Screenshot", hint: "features list" },
-    { src: "/img/features-2.png", alt: "Goal Setting Screenshot", hint: "goals chart" },
-    { src: "/img/features-3.png", alt: "Progress Grid Screenshot", hint: "progress tracking" },
-    { src: "/img/features-4.png", alt: "Test Analysis Screenshot", hint: "analytics graph" },
+    { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard", width: 1200, height: 792 },
+    { src: "/img/features-1.png", alt: "Features Page Screenshot", hint: "features list", width: 1200, height: 792 },
+    { src: "/img/features-2.png", alt: "Goal Setting Screenshot", hint: "goals chart", width: 1200, height: 792 },
+    { src: "/img/features-3.png", alt: "Progress Grid Screenshot", hint: "progress tracking", width: 1200, height: 792 },
+    { src: "/img/features-4.png", alt: "Test Analysis Screenshot", hint: "analytics graph", width: 1200, height: 792 },
   ];
 
   const plugin = React.useRef(
@@ -109,7 +110,15 @@ export default function HomePage() {
                           <CarouselContent>
                             {carouselImages.map((image, index) => (
                               <CarouselItem key={index}>
-                                <img src={image.src} alt={image.alt} className="rounded-lg w-full" data-ai-hint={image.hint} />
+                                <Image 
+                                  src={image.src} 
+                                  alt={image.alt} 
+                                  width={image.width}
+                                  height={image.height}
+                                  className="rounded-lg w-full aspect-video object-cover" 
+                                  data-ai-hint={image.hint}
+                                  priority={index === 0}
+                                />
                               </CarouselItem>
                             ))}
                           </CarouselContent>
