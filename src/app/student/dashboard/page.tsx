@@ -145,7 +145,7 @@ export default function StudentDashboard() {
       if (progressView === 'overall') {
           return { label: 'Overall Completion', value: data.progress_percent || 0 };
       }
-      const subjectData = data.subject_progress?.find(s => String(s.subject_id) === progressView);
+      const subjectData = (data.subject_progress || []).find(s => String(s.subject_id) === progressView);
       return { label: subjectData?.subject_name || 'Subject', value: subjectData?.progress_percent || 0 };
   }, [data, progressView]);
   
@@ -170,8 +170,8 @@ export default function StudentDashboard() {
   const GOAL_COLORS = [getGoalColor(), 'hsl(var(--muted))'];
 
   const questionAccuracyData = data ? [
-      { name: 'Correct', value: data.total_correct_questions },
-      { name: 'Incorrect', value: data.total_incorrect_questions },
+      { name: 'Correct', value: data.total_correct_questions || 0 },
+      { name: 'Incorrect', value: data.total_incorrect_questions || 0 },
   ] : [];
   const QUESTION_COLORS = ['hsl(142.1 76.2% 42.2%)', 'hsl(0 84.2% 60.2%)'];
 
@@ -267,7 +267,7 @@ export default function StudentDashboard() {
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="overall">Overall</SelectItem>
-                        {data.subject_progress?.map(s => (
+                        {(data.subject_progress || []).map(s => (
                             <SelectItem key={s.subject_id} value={String(s.subject_id)}>{s.subject_name}</SelectItem>
                         ))}
                     </SelectContent>
@@ -276,11 +276,11 @@ export default function StudentDashboard() {
             <CardContent className="flex-1 flex flex-col justify-center">
                 <div className="flex items-center justify-between mb-2">
                     <span className="text-sm text-muted-foreground">{currentProgress.label}</span>
-                    <span className="text-xl md:text-2xl font-bold">{currentProgress.value.toFixed(1)}%</span>
+                    <span className="text-xl md:text-2xl font-bold">{(currentProgress.value || 0).toFixed(1)}%</span>
                 </div>
                 <Progress 
-                    value={currentProgress.value} 
-                    indicatorClassName={getProgressColor(currentProgress.value)}
+                    value={currentProgress.value || 0} 
+                    indicatorClassName={getProgressColor(currentProgress.value || 0)}
                     className="h-3 [&>div]:bg-gradient-to-r [&>div]:from-transparent [&>div]:via-white/30 [&>div]:to-transparent"
                 />
             </CardContent>
@@ -293,7 +293,7 @@ export default function StudentDashboard() {
           <Card className="flex flex-col">
               <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><HelpCircle className="text-primary" />Questions Logged</CardTitle></CardHeader>
                <CardContent className="flex-1 flex items-center justify-center">
-                 {data.total_questions_logged > 0 ? (
+                 {(data.total_questions_logged || 0) > 0 ? (
                   <div className="w-full h-full flex gap-4 items-center">
                     <div className="h-24 w-24 relative flex-shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
@@ -304,7 +304,7 @@ export default function StudentDashboard() {
                         </PieChart>
                       </ResponsiveContainer>
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-lg font-bold">{data.total_questions_logged.toLocaleString()}</span>
+                        <span className="text-lg font-bold">{(data.total_questions_logged || 0).toLocaleString()}</span>
                         <span className="text-xs text-muted-foreground">Total</span>
                       </div>
                     </div>
@@ -312,14 +312,14 @@ export default function StudentDashboard() {
                         <div className="flex items-center gap-2">
                            <div className="h-3 w-3 rounded-full bg-green-500"/>
                            <div>
-                                <p className="font-semibold">{data.total_correct_questions.toLocaleString()}</p>
+                                <p className="font-semibold">{(data.total_correct_questions || 0).toLocaleString()}</p>
                                 <p className="text-xs text-muted-foreground">Correct</p>
                            </div>
                         </div>
                          <div className="flex items-center gap-2">
                            <div className="h-3 w-3 rounded-full bg-red-500"/>
                            <div>
-                                <p className="font-semibold">{data.total_incorrect_questions.toLocaleString()}</p>
+                                <p className="font-semibold">{(data.total_incorrect_questions || 0).toLocaleString()}</p>
                                 <p className="text-xs text-muted-foreground">Incorrect</p>
                            </div>
                         </div>
@@ -340,11 +340,11 @@ export default function StudentDashboard() {
                 <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><BarChart className="text-primary" />Test Performance</CardTitle></CardHeader>
                 <CardContent className="flex-1 flex items-center justify-around text-center">
                     <div>
-                        <div className="text-3xl md:text-4xl font-extrabold">{data.avg_test_score.toFixed(1)}%</div>
-                        <p className="text-xs text-muted-foreground">Average Score ({data.total_tests_completed} Tests)</p>
+                        <div className="text-3xl md:text-4xl font-extrabold">{(data.avg_test_score || 0).toFixed(1)}%</div>
+                        <p className="text-xs text-muted-foreground">Average Score ({(data.total_tests_completed || 0)} Tests)</p>
                     </div>
                      <div>
-                        <div className="text-3xl md:text-4xl font-extrabold">{data.highest_test_score.toFixed(1)}%</div>
+                        <div className="text-3xl md:text-4xl font-extrabold">{(data.highest_test_score || 0).toFixed(1)}%</div>
                         <p className="text-xs text-muted-foreground">Highest Score</p>
                     </div>
                 </CardContent>
@@ -430,10 +430,10 @@ export default function StudentDashboard() {
             <Card className="lg:col-span-2">
                 <CardHeader><CardTitle>Upcoming Tests</CardTitle><CardDescription>Stay prepared for what's next.</CardDescription></CardHeader>
                 <CardContent>
-                    {data.upcoming_tests && data.upcoming_tests.length > 0 ? (
+                    {(data.upcoming_tests || []).length > 0 ? (
                         <ScrollArea className={cn(data.upcoming_tests.length > 3 ? "h-[230px]" : "")}>
                             <div className="space-y-4">
-                              {data.upcoming_tests.map(test => (
+                              {(data.upcoming_tests || []).map(test => (
                                 <div key={test.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">
                                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><CalendarCheck className="h-5 w-5" /></div>
                                   <div>
@@ -457,3 +457,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    

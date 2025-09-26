@@ -178,7 +178,7 @@ export default function TestsPage() {
 
     if(subjectFilter !== 'all' && data?.subjects) {
       const subjectId = Number(subjectFilter);
-      tests = tests.filter(test => test.subjects?.includes(subjectId));
+      tests = tests.filter(test => (test.subjects || []).includes(subjectId));
     }
     
     if(typeFilter !== 'all') {
@@ -749,7 +749,7 @@ export default function TestsPage() {
                                     <TableCell className="capitalize">{test.test_type.replace(/_/g, ' ')}</TableCell>
                                     <TableCell>
                                       <div className='flex flex-wrap gap-1 max-w-xs'>
-                                        {test.subjects?.map(sId => (
+                                        {(test.subjects || []).map(sId => (
                                           <Badge key={sId} variant="secondary">{subjectMap.get(sId) || '...'}</Badge>
                                         ))}
                                       </div>
@@ -895,11 +895,5 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
         </Dialog>
     )
 }
-    
-
-    
-
-
-
 
     

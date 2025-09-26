@@ -99,11 +99,11 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }, [editingChapter]);
 
   const activeChapters = useMemo(() => {
-    return data?.chapters.filter(c => c.subject_id === activeSubjectId) || [];
+    return (data?.chapters || []).filter(c => c.subject_id === activeSubjectId) || [];
   }, [data?.chapters, activeSubjectId]);
   
   const activeSubject = useMemo(() => {
-    return data?.subjects.find(s => s.id === activeSubjectId);
+    return (data?.subjects || []).find(s => s.id === activeSubjectId);
   }, [data?.subjects, activeSubjectId]);
 
   if (!data || !data.exam_setting) {
@@ -477,3 +477,5 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     </Card>
   );
 }
+
+    

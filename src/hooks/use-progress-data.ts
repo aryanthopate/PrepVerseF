@@ -90,7 +90,7 @@ export function useProgressData(userId: string | undefined) {
     useEffect(() => {
         fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userId]);
+    }, [fetchData]);
 
     const handleSetData = (newData: ProgressData) => {
         setData(newData);
@@ -98,3 +98,5 @@ export function useProgressData(userId: string | undefined) {
 
     return { data, loading, error, refetch: fetchData, setData: handleSetData };
 }
+
+    
