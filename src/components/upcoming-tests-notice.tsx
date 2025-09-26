@@ -50,6 +50,17 @@ export function UpcomingTestsNotice() {
 
         if (user) {
             fetchUpcomingTests();
+            
+            const subscription = supabase
+              .channel('test-results-changes')
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'test_results' }, 
+                () => fetchUpcomingTests()
+              )
+              .subscribe();
+
+            return () => {
+              supabase.removeChannel(subscription);
+            }
         }
     }, [user]);
 
