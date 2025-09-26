@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -94,7 +93,8 @@ export default function FeaturesPage() {
 
   useEffect(() => {
     setActiveFeature(activeFeatureSet[0]);
-  }, [activeFeatureSet]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView]);
   
   const handleViewChange = (view: string) => {
     setActiveView(view);
