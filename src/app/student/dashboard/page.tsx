@@ -149,18 +149,18 @@ export default function StudentDashboard() {
   }, [data, progressView]);
 
   const progressForCurrentMonth = useMemo(() => {
-    if (!progressChartData) return null;
+    if (!progressChartData) {
+        return { chartData: [], subjectNames: [] };
+    }
 
     const now = new Date();
     const monthStart = startOfMonth(now);
     const monthEnd = endOfMonth(now);
 
     const filteredChartData = progressChartData.chartData.filter(item => {
-        const itemDate = parseISO(item.date); // Date is now YYYY-MM-DD
+        const itemDate = new Date(item.date); // Date is YYYY-MM-DD
         return isWithinInterval(itemDate, { start: monthStart, end: monthEnd });
     });
-
-    if (filteredChartData.length === 0) return null;
 
     return {
         ...progressChartData,
@@ -436,7 +436,7 @@ export default function StudentDashboard() {
             </Card>
         </div>
 
-        {progressForCurrentMonth && <ProgressOverTimeChart data={progressForCurrentMonth} />}
+        <ProgressOverTimeChart data={progressForCurrentMonth} />
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
