@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow, isToday, startOfMonth, endOfMonth, isWithinInterval, parseISO, getMonth, getYear } from 'date-fns';
+import { format, formatDistanceToNow, isToday, getMonth, getYear, parseISO } from 'date-fns';
 import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -150,7 +150,7 @@ export default function StudentDashboard() {
 
   const progressForCurrentMonth = useMemo(() => {
     if (!progressChartData) {
-        return { chartData: [], subjectNames: [] };
+        return null;
     }
 
     const now = new Date();

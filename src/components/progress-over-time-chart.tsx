@@ -18,6 +18,8 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  ComposedChart,
+  Scatter,
 } from 'recharts';
 import { format, parseISO } from 'date-fns';
 
@@ -34,7 +36,7 @@ export interface ProgressOverTimeData {
 }
 
 interface ProgressOverTimeChartProps {
-  data: ProgressOverTimeData;
+  data: ProgressOverTimeData | null;
 }
 
 const COLORS = [
@@ -55,7 +57,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
                 <CardTitle>Syllabus Progress Over Time</CardTitle>
                 <CardDescription>Visualizing your completion rate for the current month.</CardDescription>
             </CardHeader>
-            <CardContent className="h-[300px] flex items-center justify-center text-muted-foreground">
+            <CardContent className="h-[350px] flex items-center justify-center text-muted-foreground">
                 <p>Not enough data to display the progress chart yet.</p>
             </CardContent>
         </Card>
@@ -63,12 +65,14 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
   }
 
   const { chartData, subjectNames } = data;
+  
   const processedData = chartData.map(item => ({
-      date: format(parseISO(item.date), 'MMM dd'), // Format for display
+      date: format(new Date(item.date), 'MMM dd'), // Use new Date() for robustness
       ...item.subjects
   }));
 
   const description = `Your syllabus completion percentage for ${format(new Date(), 'MMMM yyyy')}.`;
+  const showLine = processedData.length > 1;
 
   return (
     <Card>
@@ -78,7 +82,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
         </CardHeader>
         <CardContent className="h-[350px] w-full pr-6">
             <ResponsiveContainer width="100%" height="100%">
-                <LineChart
+                <ComposedChart
                     data={processedData}
                     margin={{
                         top: 5,
@@ -112,16 +116,24 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
                     />
                     <Legend wrapperStyle={{fontSize: "0.8rem"}} />
                     {(subjectNames || []).map((subject, index) => (
-                        <Line 
-                            key={subject}
-                            type="monotone" 
-                            dataKey={subject} 
-                            stroke={COLORS[index % COLORS.length]} 
-                            strokeWidth={2}
-                            dot={false}
-                        />
+                        showLine ? (
+                            <Line 
+                                key={subject}
+                                type="monotone" 
+                                dataKey={subject} 
+                                stroke={COLORS[index % COLORS.length]} 
+                                strokeWidth={2}
+                                dot={false}
+                            />
+                        ) : (
+                             <Scatter
+                                key={subject}
+                                dataKey={subject}
+                                fill={COLORS[index % COLORS.length]}
+                            />
+                        )
                     ))}
-                </LineChart>
+                </ComposedChart>
             </ResponsiveContainer>
         </CardContent>
     </Card>
