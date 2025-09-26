@@ -81,7 +81,7 @@ export default function QuestionsPage() {
   
   const fetchData = useCallback(async () => {
     if (!user) return;
-    // setLoading(true); // Keep loading state from initial load
+    setLoading(true);
     const { data, error } = await supabase.rpc('get_question_analytics_data', { p_user_id: user.id });
     if (error) {
       console.error("Error fetching question analytics:", error);
@@ -966,4 +966,5 @@ export default function QuestionsPage() {
     
 
     
+
 

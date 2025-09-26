@@ -15,8 +15,7 @@ export default function ProgressPage() {
     if (user?.id) {
       refetch();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, refetch]);
 
   if (loading) {
     return (

@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo, useTransition } from 'react';
+import React, { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ export default function GoalPage() {
     const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
     const [isPending, startTransition] = useTransition();
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         if (!user) return;
         setLoading(true);
         const { data: rpcData, error } = await supabase.rpc('get_goal_analytics_data', { p_user_id: user.id });
@@ -54,14 +54,13 @@ export default function GoalPage() {
             setData(rpcData);
         }
         setLoading(false);
-    };
+    }, [user, toast]);
 
     useEffect(() => {
         if (user) {
             fetchData();
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user]);
+    }, [user, fetchData]);
 
     const goalsForSelectedDate = useMemo(() => {
         if (!data) return [];
