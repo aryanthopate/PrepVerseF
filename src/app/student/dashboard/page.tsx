@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow, isToday, startOfMonth, endOfMonth, isWithinInterval, parseISO } from 'date-fns';
+import { format, formatDistanceToNow, isToday, startOfMonth, endOfMonth, isWithinInterval, parseISO, getMonth, getYear } from 'date-fns';
 import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -154,12 +154,12 @@ export default function StudentDashboard() {
     }
 
     const now = new Date();
-    const monthStart = startOfMonth(now);
-    const monthEnd = endOfMonth(now);
+    const currentMonth = getMonth(now);
+    const currentYear = getYear(now);
 
     const filteredChartData = progressChartData.chartData.filter(item => {
-        const itemDate = new Date(item.date); // Date is YYYY-MM-DD
-        return isWithinInterval(itemDate, { start: monthStart, end: monthEnd });
+        const itemDate = new Date(item.date); // Date is YYYY-MM-DD, JS Date handles this
+        return getMonth(itemDate) === currentMonth && getYear(itemDate) === currentYear;
     });
 
     return {
