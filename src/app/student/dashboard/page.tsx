@@ -29,14 +29,23 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow, startOfDay, eachDayOfInterval, endOfDay } from 'date-fns';
 import { ProgressAnalysis, type ProgressAnalysisData } from '@/components/progress-analysis';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
+
+interface Goal {
+  id: number;
+  goal_text: string;
+  is_completed: boolean;
+}
 
 interface DashboardData {
   progress_percent: number;
   today_goals_set: number;
   today_goals_completed: number;
+  today_goals: Goal[] | null;
   total_questions_logged: number;
   questions_last_7_days: { date: string; count: number }[];
   total_tests_completed: number;
@@ -51,38 +60,89 @@ export default function StudentDashboard() {
   const [analysisData, setAnalysisData] = useState<ProgressAnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!user) return;
-      setLoading(true);
-      
-      const [overviewRes, analysisRes] = await Promise.all([
-        supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
-        supabase.rpc('get_progress_analysis_data', { p_user_id: user.id })
-      ]);
+  const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
 
-      const { data: dashboardData, error: overviewError } = overviewRes;
-      const { data: progressAnalysisData, error: analysisError } = analysisRes;
+  const fetchData = async () => {
+    if (!user) return;
+    setLoading(true);
+    
+    const [overviewRes, analysisRes, questionsLogRes] = await Promise.all([
+      supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
+      supabase.rpc('get_progress_analysis_data', { p_user_id: user.id }),
+      supabase
+        .from('question_logs')
+        .select('total_questions, created_at')
+        .eq('user_id', user.id)
+        .gte('created_at', startOfDay(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000)).toISOString())
+        .lte('created_at', endOfDay(new Date()).toISOString())
+    ]);
 
-      if (overviewError || analysisError) {
-        console.error("Error fetching dashboard data:", overviewError || analysisError);
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
-        setLoading(false);
-        return;
-      }
+    const { data: dashboardData, error: overviewError } = overviewRes;
+    const { data: progressAnalysisData, error: analysisError } = analysisRes;
+    const { data: questionsLogData, error: questionsLogError } = questionsLogRes;
 
-      setData(dashboardData);
-      setAnalysisData(progressAnalysisData);
+    if (overviewError || analysisError || questionsLogError) {
+      console.error("Error fetching dashboard data:", overviewError || analysisError || questionsLogError);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
       setLoading(false);
+      return;
     }
-    fetchData();
+
+    // Manually process question logs to create 7-day chart data
+    const dateRange = eachDayOfInterval({
+        start: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+        end: new Date()
+    });
+
+    const questions_last_7_days = dateRange.map(date => {
+        const dateString = format(date, 'MMM d');
+        const logsForDay = (questionsLogData || []).filter(log => format(new Date(log.created_at), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
+        const count = logsForDay.reduce((sum, log) => sum + log.total_questions, 0);
+        return { date: dateString, count };
+    });
+
+    const finalDashboardData = { ...dashboardData, questions_last_7_days };
+
+    setData(finalDashboardData);
+    setTodayGoals(finalDashboardData.today_goals || []);
+    setAnalysisData(progressAnalysisData);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (user) {
+      fetchData();
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  const goalCompletionPercent = data && data.today_goals_set > 0 ? (data.today_goals_completed / data.today_goals_set) * 100 : 0;
+  const handleGoalToggle = async (goalId: number, currentStatus: boolean) => {
+    const newStatus = !currentStatus;
+    
+    // Optimistic UI update
+    setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: newStatus } : g));
+    
+    const { error } = await supabase
+      .from('goals')
+      .update({ is_completed: newStatus, completed_at: newStatus ? new Date().toISOString() : null })
+      .eq('id', goalId);
+      
+    if (error) {
+      // Revert on error
+      setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
+    } else {
+      await fetchData(); // Refetch all data to ensure consistency
+    }
+  };
+
+  const completedGoalsCount = todayGoals.filter(g => g.is_completed).length;
+  const totalGoalsCount = todayGoals.length;
+  const goalCompletionPercent = totalGoalsCount > 0 ? (completedGoalsCount / totalGoalsCount) * 100 : 0;
+  
   const goalData = [
-    { name: 'Completed', value: data?.today_goals_completed || 0 },
-    { name: 'Remaining', value: data ? data.today_goals_set - data.today_goals_completed : 0 },
+    { name: 'Completed', value: completedGoalsCount },
+    { name: 'Remaining', value: totalGoalsCount - completedGoalsCount },
   ];
   const GOAL_COLORS = ['hsl(var(--primary))', 'hsl(var(--muted))'];
 
@@ -143,21 +203,39 @@ export default function StudentDashboard() {
                   <CardTitle className="text-base font-medium flex items-center gap-2"><Target className="text-primary" />Today's Goals</CardTitle>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col items-center justify-center">
-                  {data.today_goals_set > 0 ? (
-                      <div className="h-28 w-28 relative">
-                          <ResponsiveContainer width="100%" height="100%">
-                              <PieChart>
-                                  <Pie data={goalData} dataKey="value" stroke="none" innerRadius="75%" outerRadius="100%">
-                                      {goalData.map((entry, index) => (
-                                          <Cell key={`cell-${index}`} fill={GOAL_COLORS[index % GOAL_COLORS.length]} />
-                                      ))}
-                                  </Pie>
-                              </PieChart>
-                          </ResponsiveContainer>
-                           <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-2xl font-bold">{data.today_goals_completed}</span>
-                                <span className="text-xs text-muted-foreground">/{data.today_goals_set} Done</span>
-                            </div>
+                  {totalGoalsCount > 0 ? (
+                      <div className="w-full h-full flex gap-4">
+                        <div className="h-28 w-28 relative flex-shrink-0">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie data={goalData} dataKey="value" stroke="none" innerRadius="75%" outerRadius="100%">
+                                        {goalData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={GOAL_COLORS[index % GOAL_COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                </PieChart>
+                            </ResponsiveContainer>
+                             <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                  <span className="text-2xl font-bold">{completedGoalsCount}</span>
+                                  <span className="text-xs text-muted-foreground">/{totalGoalsCount} Done</span>
+                              </div>
+                        </div>
+                        <ScrollArea className={cn("flex-1", todayGoals.length > 2 ? "h-28" : "")}>
+                          <div className="space-y-2 pr-2">
+                            {todayGoals.map(goal => (
+                              <div key={goal.id} className="flex items-center gap-2 text-sm p-2 rounded-md bg-muted/50">
+                                <Checkbox 
+                                  id={`goal-${goal.id}`} 
+                                  checked={goal.is_completed} 
+                                  onCheckedChange={() => handleGoalToggle(goal.id, goal.is_completed)}
+                                />
+                                <label htmlFor={`goal-${goal.id}`} className={cn("flex-1", goal.is_completed && "line-through text-muted-foreground")}>
+                                  {goal.goal_text}
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        </ScrollArea>
                       </div>
                   ) : (
                       <div className="text-center text-muted-foreground">
