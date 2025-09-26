@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -90,7 +90,11 @@ export default function FeaturesPage() {
 
   const [activeView, setActiveView] = useState('student');
   const activeFeatureSet = activeView === 'student' ? studentFeatures : parentFeatures;
-  const [activeFeature, setActiveFeature] = useState(activeFeatureSet[0]);
+  const [activeFeature, setActiveFeature] = useState<typeof studentFeatures[0] | null>(null);
+
+  useEffect(() => {
+    setActiveFeature(activeFeatureSet[0]);
+  }, [activeFeatureSet]);
   
   const handleViewChange = (view: string) => {
     setActiveView(view);
@@ -132,11 +136,11 @@ export default function FeaturesPage() {
                       onClick={() => setActiveFeature(feature)}
                       className={cn(
                         "group flex flex-col items-center justify-center text-center p-4 rounded-lg transition-all duration-300",
-                        activeFeature.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
+                        activeFeature?.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
                       )}
                     >
                       <div className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-background transition-all duration-300",
-                        activeFeature.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
+                        activeFeature?.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
                       )}>
                         {feature.icon}
                       </div>
@@ -145,28 +149,30 @@ export default function FeaturesPage() {
                   ))}
                 </div>
                 
-                <div key={activeFeature.id} className="text-center animate-fade-in-up">
-                    <div className="max-w-2xl mx-auto mb-12">
-                        <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl">{activeFeature.title}</h2>
-                        <p className="mt-4 text-muted-foreground md:text-lg">
-                           {activeFeature.description}
-                        </p>
-                         <Button asChild variant="link" className="mt-2 p-0 h-auto text-lg">
-                            <Link href="/how-to-use">Learn how to use this feature <ArrowRight className="ml-2 h-5 w-5"/></Link>
-                        </Button>
-                    </div>
+                {activeFeature && (
+                  <div key={activeFeature.id} className="text-center animate-fade-in-up">
+                      <div className="max-w-2xl mx-auto mb-12">
+                          <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl">{activeFeature.title}</h2>
+                          <p className="mt-4 text-muted-foreground md:text-lg">
+                             {activeFeature.description}
+                          </p>
+                           <Button asChild variant="link" className="mt-2 p-0 h-auto text-lg">
+                              <Link href="/how-to-use">Learn how to use this feature <ArrowRight className="ml-2 h-5 w-5"/></Link>
+                          </Button>
+                      </div>
 
-                    <div className="relative max-w-4xl mx-auto">
-                       <div className="absolute -inset-8 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-xl -z-10 animate-fade-in [animation-delay:0.2s]"></div>
-                       <Image 
-                        src={activeFeature.imgSrc} 
-                        alt={activeFeature.title} 
-                        width={activeFeature.width}
-                        height={activeFeature.height}
-                        className="rounded-xl shadow-2xl shadow-primary/10" 
-                        data-ai-hint={activeFeature.dataAiHint} />
-                    </div>
-                </div>
+                      <div className="relative max-w-4xl mx-auto">
+                         <div className="absolute -inset-8 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-xl -z-10 animate-fade-in [animation-delay:0.2s]"></div>
+                         <Image 
+                          src={activeFeature.imgSrc} 
+                          alt={activeFeature.title} 
+                          width={activeFeature.width}
+                          height={activeFeature.height}
+                          className="rounded-xl shadow-2xl shadow-primary/10" 
+                          data-ai-hint={activeFeature.dataAiHint} />
+                      </div>
+                  </div>
+                )}
             </div>
         </section>
 
