@@ -55,7 +55,7 @@ export default function HomePage() {
   ];
   
   return (
-    <div className="flex flex-col min-h-dvh bg-background text-foreground overflow-hidden">
+    <div className="flex flex-col min-h-dvh bg-background text-foreground overflow-x-hidden">
       <MarketingHeader />
 
       <main className="flex-1">
@@ -66,7 +66,7 @@ export default function HomePage() {
            </div>
           <div className="container text-center">
             <div className="animate-fade-in-down">
-                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.15)'}}>
+                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.1)'}}>
                 <span className="bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
                     Conquer Your Exams
                 </span>
@@ -75,7 +75,7 @@ export default function HomePage() {
                 The ultimate analytics platform for students and parents. Track progress, identify strengths, and achieve academic excellence with precision.
                 </p>
                 <div className="mt-8 flex justify-center gap-4">
-                <Button size="lg" asChild className="shadow-[0_0_10px_hsl(var(--primary)/0.15)] transition-shadow hover:shadow-[0_0_20px_hsl(var(--primary)/0.25)]">
+                <Button size="lg" asChild className="shadow-[0_0_10px_hsl(var(--primary)/0.1)] transition-shadow hover:shadow-[0_0_20px_hsl(var(--primary)/0.15)]">
                     <Link href="/signup">Start Your Journey</Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
@@ -107,7 +107,7 @@ export default function HomePage() {
         <section id="features" className="w-full py-20 md:py-28 bg-muted/20">
           <div className="container">
             <div className="mx-auto max-w-2xl text-center mb-16">
-              <h2 className="text-3xl font-bold tracking-tighter md:text-4xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.15)'}}>
+              <h2 className="text-3xl font-bold tracking-tighter md:text-4xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.1)'}}>
                 The Future of Academic Analytics
               </h2>
               <p className="mt-4 text-muted-foreground md:text-lg">
@@ -117,7 +117,7 @@ export default function HomePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                {features.map((feature, i) => (
                   <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${'0.1' * (i + 1)}s`}}>
-                    <Card className="bg-background/50 h-full transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_0_25px_hsl(var(--primary)/0.15)]">
+                    <Card className="bg-background/50 h-full transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_0_25px_hsl(var(--primary)/0.1)]">
                         <CardHeader className="flex flex-col items-center text-center">
                         <div className="p-4 rounded-full bg-primary/10 mb-4">
                             {feature.icon}
@@ -139,7 +139,7 @@ export default function HomePage() {
         <section className="w-full py-20 md:py-28">
           <div className="container">
             <div className="max-w-2xl mx-auto text-center mb-12">
-               <h2 className="text-3xl font-bold tracking-tighter" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.15)'}}>Loved by High-Achievers</h2>
+               <h2 className="text-3xl font-bold tracking-tighter" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.1)'}}>Loved by High-Achievers</h2>
                <p className="text-muted-foreground mt-2 md:text-lg">Don't just take our word for it. Here's what others are saying.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -169,7 +169,7 @@ export default function HomePage() {
 
         <section className="container py-20 md:py-28 text-center">
           <div className="max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.15)'}}>Ready to Excel?</h2>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.1)'}}>Ready to Excel?</h2>
             <p className="mt-4 mb-8 max-w-xl mx-auto text-muted-foreground md:text-lg">
                 Join PrepVerse today and transform your academic journey. It's time to take control and achieve your goals.
             </p>

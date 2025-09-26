@@ -29,7 +29,7 @@ export default function AboutPage() {
   ];
 
   return (
-    <div className="flex flex-col min-h-dvh bg-background text-foreground">
+    <div className="flex flex-col min-h-dvh bg-background text-foreground relative overflow-x-hidden">
       <MarketingHeader />
 
       <main className="flex-1">

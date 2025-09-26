@@ -104,7 +104,7 @@ export default function FeaturesPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-dvh bg-background text-foreground">
+    <div className="flex flex-col min-h-dvh bg-background text-foreground relative overflow-x-hidden">
       <MarketingHeader />
 
       <main className="flex-1">
@@ -165,7 +165,7 @@ export default function FeaturesPage() {
 
               {activeFeature && (
                 <div key={activeFeature.id} className="relative animate-fade-in">
-                  <div className="relative overflow-hidden">
+                  <div className="relative overflow-hidden rounded-xl">
                      <div className="absolute -inset-4 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent blur-lg -z-10 animate-fade-in [animation-delay:0.2s]"></div>
                      <Image 
                       src={activeFeature.imgSrc} 
