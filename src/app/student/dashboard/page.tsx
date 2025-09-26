@@ -66,16 +66,11 @@ export default function StudentDashboard() {
     if (!user) return;
     setLoading(true);
     
-    const [overviewRes, analysisRes] = await Promise.all([
-      supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
-      supabase.rpc('get_progress_analysis_data', { p_user_id: user.id }),
-    ]);
-
-    const { data: dashboardData, error: overviewError } = overviewRes;
-    const { data: progressAnalysisData, error: analysisError } = analysisRes;
+    // Fetch dashboard overview
+    const { data: dashboardData, error: overviewError } = await supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id });
     
-    if (overviewError || analysisError) {
-      console.error("Error fetching dashboard data:", overviewError || analysisError);
+    if (overviewError) {
+      console.error("Error fetching dashboard overview:", overviewError);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
       setLoading(false);
       return;
@@ -83,7 +78,17 @@ export default function StudentDashboard() {
     
     setData(dashboardData);
     setTodayGoals(dashboardData.today_goals || []);
-    setAnalysisData(progressAnalysisData);
+
+    // Fetch progress analysis data separately
+    const { data: progressAnalysisData, error: analysisError } = await supabase.rpc('get_progress_analysis_data', { p_user_id: user.id });
+    if (analysisError) {
+        console.error("Error fetching progress analysis:", analysisError);
+        // This is not a critical error, so we don't block the UI
+        setAnalysisData(null);
+    } else {
+        setAnalysisData(progressAnalysisData);
+    }
+
     setLoading(false);
   }
 
@@ -110,7 +115,13 @@ export default function StudentDashboard() {
       setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
       toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
     } else {
-      // No full refetch needed for this simple toggle, counts will update based on state
+      // Refetch counts for the pie chart
+      if (data) {
+        setData({
+          ...data,
+          today_goals_completed: newStatus ? data.today_goals_completed + 1 : data.today_goals_completed - 1,
+        });
+      }
     }
   };
 
@@ -216,7 +227,7 @@ export default function StudentDashboard() {
                       </div>
                   ) : (
                       <div className="text-center text-muted-foreground">
-                          <p>No goals set for today.</p>
+                          <p>You have not set any goals for today.</p>
                            <Button asChild variant="link" size="sm">
                               <Link href="/student/goal">Set some goals!</Link>
                            </Button>
@@ -331,7 +342,7 @@ export default function StudentDashboard() {
                     <CardDescription>Stay prepared for what's next.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {data.upcoming_tests.length > 0 ? (
+                    {data.upcoming_tests && data.upcoming_tests.length > 0 ? (
                         data.upcoming_tests.length > 3 ? (
                           <ScrollArea className="h-[230px] pr-4">
                               {upcomingTestsContent}
