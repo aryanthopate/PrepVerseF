@@ -18,10 +18,8 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  ComposedChart,
-  Scatter,
 } from 'recharts';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 
 interface ChartDataItem {
   date: string; // YYYY-MM-DD
@@ -55,7 +53,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
         <Card>
             <CardHeader>
                 <CardTitle>Syllabus Progress Over Time</CardTitle>
-                <CardDescription>Visualizing your completion rate for the current month.</CardDescription>
+                <CardDescription>Your syllabus completion percentage over the last 30 days.</CardDescription>
             </CardHeader>
             <CardContent className="h-[350px] flex items-center justify-center text-muted-foreground">
                 <p>Not enough data to display the progress chart yet.</p>
@@ -67,22 +65,19 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
   const { chartData, subjectNames } = data;
   
   const processedData = chartData.map(item => ({
-      date: format(new Date(item.date), 'MMM dd'), // Use new Date() for robustness
+      date: format(new Date(item.date), 'MMM dd'),
       ...item.subjects
   }));
-
-  const description = `Your syllabus completion percentage for ${format(new Date(), 'MMMM yyyy')}.`;
-  const showLine = processedData.length > 1;
 
   return (
     <Card>
         <CardHeader>
             <CardTitle>Syllabus Progress Over Time</CardTitle>
-            <CardDescription>{description}</CardDescription>
+            <CardDescription>Your syllabus completion percentage over the last 30 days.</CardDescription>
         </CardHeader>
         <CardContent className="h-[350px] w-full pr-6">
             <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
+                <LineChart
                     data={processedData}
                     margin={{
                         top: 5,
@@ -116,21 +111,16 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
                     />
                     <Legend wrapperStyle={{fontSize: "0.8rem"}} />
                     {(subjectNames || []).map((subject, index) => (
-                      <React.Fragment key={subject}>
                         <Line
+                            key={subject}
                             type="monotone" 
                             dataKey={subject} 
                             stroke={COLORS[index % COLORS.length]} 
-                            strokeWidth={showLine ? 2 : 0}
-                            dot={false}
+                            strokeWidth={2}
+                            dot={chartData.length < 10}
                         />
-                        <Scatter
-                            dataKey={subject}
-                            fill={COLORS[index % COLORS.length]}
-                        />
-                      </React.Fragment>
                     ))}
-                </ComposedChart>
+                </LineChart>
             </ResponsiveContainer>
         </CardContent>
     </Card>

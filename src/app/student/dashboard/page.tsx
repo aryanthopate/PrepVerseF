@@ -148,26 +148,6 @@ export default function StudentDashboard() {
       return { label: subjectData?.subject_name || 'Subject', value: subjectData?.progress_percent || 0 };
   }, [data, progressView]);
 
-  const progressForCurrentMonth = useMemo(() => {
-    if (!progressChartData) {
-        return null;
-    }
-
-    const now = new Date();
-    const currentMonth = getMonth(now);
-    const currentYear = getYear(now);
-
-    const filteredChartData = progressChartData.chartData.filter(item => {
-        const itemDate = new Date(item.date); // Date is YYYY-MM-DD, JS Date handles this
-        return getMonth(itemDate) === currentMonth && getYear(itemDate) === currentYear;
-    });
-
-    return {
-        ...progressChartData,
-        chartData: filteredChartData
-    };
-  }, [progressChartData]);
-  
   const getProgressColor = (percentage: number) => {
       if (percentage < 33) return 'bg-red-500';
       if (percentage < 66) return 'bg-orange-500';
@@ -436,7 +416,7 @@ export default function StudentDashboard() {
             </Card>
         </div>
 
-        <ProgressOverTimeChart data={progressForCurrentMonth} />
+        <ProgressOverTimeChart data={progressChartData} />
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
