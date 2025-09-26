@@ -73,7 +73,7 @@ export default function StudentDashboard() {
 
     const { data: dashboardData, error: overviewError } = overviewRes;
     const { data: progressAnalysisData, error: analysisError } = analysisRes;
-
+    
     if (overviewError || analysisError) {
       console.error("Error fetching dashboard data:", overviewError || analysisError);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
@@ -350,3 +350,4 @@ export default function StudentDashboard() {
       </div>
     </DashboardLayout>
   );
+}
