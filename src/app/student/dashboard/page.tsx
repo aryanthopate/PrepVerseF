@@ -87,7 +87,7 @@ export default function StudentDashboard() {
       // Filter goals for today on the client side to avoid timezone issues
       const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
       setTodayGoals(clientTodayGoals);
-    } else if (overviewRes.status === 'rejected' || overviewRes.value.error) {
+    } else if (overviewRes.status === 'rejected' || (overviewRes.status === 'fulfilled' && overviewRes.value.error)) {
       console.error("Error fetching dashboard overview:", overviewRes.status === 'rejected' ? overviewRes.reason : overviewRes.value.error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
     }
@@ -253,51 +253,53 @@ export default function StudentDashboard() {
                     <CardTitle className="text-base">Analysis</CardTitle>
                     <CardDescription>Your current strengths and areas for improvement.</CardDescription>
                 </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-4">
-                  <TooltipProvider>
-                    <div>
-                        <h3 className="text-sm font-semibold flex items-center gap-2 text-green-500">
-                          <TrendingUp className="h-4 w-4"/>Strengths
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Info className="h-3 w-3 text-muted-foreground cursor-help" />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>Chapters with 80% or higher accuracy.</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </h3>
-                        <div className="mt-2 space-y-2">
-                            {analysisData?.strengths && analysisData.strengths.length > 0 ? analysisData.strengths.map(s => (
-                                <div key={s.chapter_name} className="p-2 rounded-md bg-muted/50">
-                                    <p className="text-sm font-medium leading-tight">{s.chapter_name}</p>
-                                    <p className="text-xs text-muted-foreground">{s.subject_name}</p>
-                                </div>
-                            )) : <p className="text-xs text-muted-foreground p-2">Not enough data to determine strengths.</p>}
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <TooltipProvider>
+                        <div>
+                            <h3 className="text-sm font-semibold flex items-center gap-2 text-green-500">
+                                <TrendingUp className="h-4 w-4"/>Strengths
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                    <Info className="h-3 w-3 text-muted-foreground cursor-help" />
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                    <p>Chapters with 80% or higher accuracy.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </h3>
+                            <ScrollArea className="mt-2 space-y-2 h-24">
+                                {analysisData?.strengths && analysisData.strengths.length > 0 ? analysisData.strengths.map((s, index) => (
+                                    <div key={s.chapter_name} className="p-2 rounded-md bg-muted/50 mb-2">
+                                        {index === 0 && <Badge variant="secondary" className="mb-1 bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Top Strength</Badge>}
+                                        <p className="text-sm font-medium leading-tight">{s.chapter_name}</p>
+                                        <p className="text-xs text-muted-foreground">{s.subject_name}</p>
+                                    </div>
+                                )) : <p className="text-xs text-muted-foreground p-2">Not enough data to determine strengths.</p>}
+                            </ScrollArea>
                         </div>
-                    </div>
-                     <div>
-                        <h3 className="text-sm font-semibold flex items-center gap-2 text-orange-500">
-                          <TrendingDown className="h-4 w-4"/>Focus Areas
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Info className="h-3 w-3 text-muted-foreground cursor-help" />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>Chapters with less than 60% accuracy.</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </h3>
-                        <div className="mt-2 space-y-2">
-                             {analysisData?.weaknesses && analysisData.weaknesses.length > 0 ? analysisData.weaknesses.map(w => (
-                                <div key={w.chapter_name} className="p-2 rounded-md bg-muted/50">
-                                    <p className="text-sm font-medium leading-tight">{w.chapter_name}</p>
-                                    <p className="text-xs text-muted-foreground">{w.subject_name}</p>
-                                </div>
-                            )) : <p className="text-xs text-muted-foreground p-2">No specific focus areas identified. Keep it up!</p>}
+                        <div>
+                            <h3 className="text-sm font-semibold flex items-center gap-2 text-orange-500">
+                                <TrendingDown className="h-4 w-4"/>Focus Areas
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                    <Info className="h-3 w-3 text-muted-foreground cursor-help" />
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                    <p>Chapters with less than 60% accuracy.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </h3>
+                             <ScrollArea className="mt-2 space-y-2 h-24">
+                                {analysisData?.weaknesses && analysisData.weaknesses.length > 0 ? analysisData.weaknesses.map((w, index) => (
+                                    <div key={w.chapter_name} className="p-2 rounded-md bg-muted/50 mb-2">
+                                        {index === 0 && <Badge variant="secondary" className="mb-1 bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300">Top Focus Area</Badge>}
+                                        <p className="text-sm font-medium leading-tight">{w.chapter_name}</p>
+                                        <p className="text-xs text-muted-foreground">{w.subject_name}</p>
+                                    </div>
+                                )) : <p className="text-xs text-muted-foreground p-2">No specific focus areas identified. Keep it up!</p>}
+                            </ScrollArea>
                         </div>
-                    </div>
-                  </TooltipProvider>
+                    </TooltipProvider>
                 </CardContent>
             </Card>
         </div>
@@ -352,5 +354,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    
