@@ -29,14 +29,15 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow, isToday, getMonth, getYear, parseISO } from 'date-fns';
-import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
+import { format, formatDistanceToNow, isToday, getMonth, getYear, parseISO, startOfMonth, isWithinInterval, endOfMonth, eachDayOfInterval, addMonths, subMonths } from 'date-fns';
+import { ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { ProgressOverTimeChart } from '@/components/progress-over-time-chart';
 
 
 interface Goal {
@@ -66,6 +67,13 @@ interface DashboardData {
   avg_test_score: number;
   highest_test_score: number;
   upcoming_tests: { id: number; name: string; test_date: string }[];
+  progress_over_time: {
+    chartData: {
+      date: string;
+      subjects: Record<string, number>;
+    }[];
+    subjectNames: string[];
+  } | null;
 }
 
 interface AnalysisData {
@@ -78,18 +86,17 @@ export default function StudentDashboard() {
   const { toast } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
-  const [progressChartData, setProgressChartData] = useState<ProgressOverTimeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
   const [progressView, setProgressView] = useState('overall');
+  const [heatmapMonth, setHeatmapMonth] = useState(startOfMonth(new Date()));
 
   const fetchData = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     
-    const [overviewRes, progressRes, analysisRes] = await Promise.allSettled([
+    const [overviewRes, analysisRes] = await Promise.allSettled([
       supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
-      supabase.rpc('get_progress_over_time_data', { p_user_id: user.id }),
       supabase.rpc('get_student_analysis_data', { p_user_id: user.id })
     ]);
     
@@ -102,13 +109,6 @@ export default function StudentDashboard() {
     } else if (overviewRes.status === 'rejected' || (overviewRes.status === 'fulfilled' && overviewRes.value.error)) {
       console.error("Error fetching dashboard overview:", overviewRes.status === 'rejected' ? overviewRes.reason : overviewRes.value.error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
-    }
-
-    if (progressRes.status === 'fulfilled' && !progressRes.value.error) {
-        setProgressChartData(progressRes.value.data);
-    } else {
-        console.error("Error fetching progress chart data:", progressRes.status === 'rejected' ? progressRes.reason : progressRes.value.error);
-        setProgressChartData(null);
     }
     
     if(analysisRes.status === 'fulfilled' && !analysisRes.value.error) {
@@ -183,6 +183,33 @@ export default function StudentDashboard() {
         count: item.count
       }));
   }, [data?.questions_last_7_days]);
+
+  const progressForCurrentMonth: ProgressOverTimeData | null = useMemo(() => {
+    if (!data?.progress_over_time?.chartData) {
+      return null;
+    }
+
+    const firstDay = startOfMonth(heatmapMonth);
+    const lastDay = endOfMonth(heatmapMonth);
+
+    const monthData = data.progress_over_time.chartData.filter(item => {
+        const itemDate = new Date(item.date);
+        return itemDate.getUTCFullYear() === getYear(heatmapMonth) && itemDate.getUTCMonth() === getMonth(heatmapMonth);
+    });
+
+    if (monthData.length === 0) {
+      return { chartData: [], subjectNames: data.progress_over_time.subjectNames };
+    }
+    
+    // Sort data chronologically before passing to the chart
+    const sortedMonthData = monthData.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    return {
+        chartData: sortedMonthData,
+        subjectNames: data.progress_over_time.subjectNames,
+    };
+  }, [data?.progress_over_time, heatmapMonth]);
+  
 
   if (loading || !data) {
     return (
@@ -416,7 +443,7 @@ export default function StudentDashboard() {
             </Card>
         </div>
 
-        <ProgressOverTimeChart data={progressChartData} />
+        <ProgressOverTimeChart data={progressForCurrentMonth} />
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">

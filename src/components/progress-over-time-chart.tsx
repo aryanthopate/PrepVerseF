@@ -18,6 +18,7 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  Scatter,
 } from 'recharts';
 import { format } from 'date-fns';
 
@@ -47,8 +48,20 @@ const COLORS = [
   "#a4de6c",
 ];
 
+const tickFormatter = (tick: string, index: number) => {
+    if (index % 2 !== 0) return '';
+    return format(new Date(tick), 'MMM dd');
+}
+
+
 export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
-  if (!data || !data.chartData || data.chartData.length === 0) {
+
+  const processedData = (data?.chartData || []).map(item => ({
+      date: item.date, // Keep original date for sorting/tooltips
+      ...item.subjects
+  }));
+  
+  if (!data || processedData.length === 0) {
     return (
         <Card>
             <CardHeader>
@@ -62,12 +75,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
     );
   }
 
-  const { chartData, subjectNames } = data;
-  
-  const processedData = chartData.map(item => ({
-      date: format(new Date(item.date), 'MMM dd'),
-      ...item.subjects
-  }));
+  const { subjectNames } = data;
 
   return (
     <Card>
@@ -93,6 +101,8 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
                         fontSize={12}
                         tickLine={false}
                         axisLine={false}
+                        tickFormatter={tickFormatter}
+                        interval="preserveStartEnd"
                     />
                     <YAxis 
                         stroke="hsl(var(--muted-foreground))"
@@ -108,17 +118,21 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
                             border: '1px solid hsl(var(--border))'
                         }}
                         formatter={(value: number) => [`${value.toFixed(1)}%`, 'Complete']}
+                        labelFormatter={(label) => format(new Date(label), 'PPP')}
                     />
                     <Legend wrapperStyle={{fontSize: "0.8rem"}} />
                     {(subjectNames || []).map((subject, index) => (
+                      <React.Fragment key={subject}>
                         <Line
-                            key={subject}
                             type="monotone" 
                             dataKey={subject} 
                             stroke={COLORS[index % COLORS.length]} 
-                            strokeWidth={2}
-                            dot={chartData.length < 10}
+                            strokeWidth={processedData.length > 1 ? 2 : 0}
+                            dot={false}
+                            connectNulls
                         />
+                        <Scatter dataKey={subject} fill={COLORS[index % COLORS.length]} />
+                      </React.Fragment>
                     ))}
                 </LineChart>
             </ResponsiveContainer>
