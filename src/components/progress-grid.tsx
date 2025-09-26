@@ -39,7 +39,7 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Trash, PlusCircle, Plus, Edit } from 'lucide-react';
+import { Trash, PlusCircle, Plus, Edit, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Chapter, ProgressData } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
@@ -70,6 +70,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
   const [isEditChapterOpen, setEditChapterOpen] = useState(false);
   const [updatedChapterName, setUpdatedChapterName] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setData(initialData);
@@ -83,12 +84,6 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }, [initialData, activeSubjectId]);
 
   useEffect(() => {
-    if (isAddChapterOpen) {
-      setChapterSubjectId(activeSubjectId);
-    }
-  }, [isAddChapterOpen, activeSubjectId])
-
-  useEffect(() => {
     if (editingChapter) {
         setUpdatedChapterName(editingChapter.name);
         setEditChapterOpen(true);
@@ -99,10 +94,12 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   }, [editingChapter]);
 
   const activeChapters = useMemo(() => {
-    return (data?.chapters || []).filter(c => c.subject_id === activeSubjectId) || [];
+    if (!activeSubjectId) return [];
+    return (data?.chapters || []).filter(c => c.subject_id === activeSubjectId);
   }, [data?.chapters, activeSubjectId]);
   
   const activeSubject = useMemo(() => {
+    if (!activeSubjectId) return null;
     return (data?.subjects || []).find(s => s.id === activeSubjectId);
   }, [data?.subjects, activeSubjectId]);
 
@@ -146,7 +143,9 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
   const handleAddModule = async () => {
     if (!newModuleName.trim() || !user || !data) return;
+    setIsSaving(true);
     const { data: newModule, error } = await supabase.from('modules').insert({ user_id: user.id, name: newModuleName.trim() }).select().single();
+    setIsSaving(false);
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to add module."});
       return;
@@ -173,7 +172,9 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
   const handleAddSubject = async () => {
     if (!newSubjectName.trim() || !user || !data) return;
+    setIsSaving(true);
     const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
+    setIsSaving(false);
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Subject might already exist." });
       return;
@@ -212,7 +213,9 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
        toast({ variant: 'destructive', title: "Error", description: "Please select a subject and enter a chapter name." });
       return;
     }
+    setIsSaving(true);
     const { data: newChapter, error } = await supabase.from('chapters').insert({ user_id: user.id, subject_id: chapterSubjectId, name: newChapterName.trim() }).select().single();
+    setIsSaving(false);
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist for this subject." });
       return;
@@ -240,6 +243,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const handleUpdateChapter = async () => {
     if (!updatedChapterName.trim() || !editingChapter || !data) return;
     
+    setIsSaving(true);
     const originalChapters = data.chapters;
     const updatedChapters = (data.chapters || []).map(c => 
         c.id === editingChapter.id ? { ...c, name: updatedChapterName.trim() } : c
@@ -251,7 +255,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       .from('chapters')
       .update({ name: updatedChapterName.trim() })
       .eq('id', editingChapter.id);
-
+    
+    setIsSaving(false);
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to update chapter." });
       onDataChange({ ...data, chapters: originalChapters });
@@ -310,10 +315,14 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                                       value={newModuleName}
                                       onChange={(e) => setNewModuleName(e.target.value)}
                                       placeholder="e.g., Mock Test 1"
+                                      disabled={isSaving}
                                   />
                               </div>
                               <DialogFooter>
-                                  <Button onClick={handleAddModule}>Add</Button>
+                                  <Button onClick={handleAddModule} disabled={isSaving}>
+                                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Add
+                                  </Button>
                               </DialogFooter>
                           </DialogContent>
                       </Dialog>
@@ -342,8 +351,13 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         </DialogTrigger>
                         <DialogContent>
                             <DialogHeader><DialogTitle>Add New Subject</DialogTitle></DialogHeader>
-                            <Input value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} placeholder="Subject Name"/>
-                            <DialogFooter><Button onClick={handleAddSubject}>Add Subject</Button></DialogFooter>
+                            <Input value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} placeholder="Subject Name" disabled={isSaving}/>
+                            <DialogFooter>
+                              <Button onClick={handleAddSubject} disabled={isSaving}>
+                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Add Subject
+                              </Button>
+                            </DialogFooter>
                         </DialogContent>
                     </Dialog>
                   </div>
@@ -375,11 +389,15 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         id="edit-chapter-name"
                         value={updatedChapterName}
                         onChange={(e) => setUpdatedChapterName(e.target.value)}
+                        disabled={isSaving}
                     />
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setEditingChapter(null)}>Cancel</Button>
-                    <Button onClick={handleUpdateChapter}>Save Changes</Button>
+                    <Button variant="outline" onClick={() => setEditingChapter(null)} disabled={isSaving}>Cancel</Button>
+                    <Button onClick={handleUpdateChapter} disabled={isSaving}>
+                      {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Save Changes
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -395,7 +413,15 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         {!isReadOnly && (
                             <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
                                 <DialogTrigger asChild>
-                                    <Button variant="outline"><Plus className="h-4 w-4 mr-2" />Add Chapter</Button>
+                                    <Button 
+                                      variant="outline"
+                                      onClick={() => {
+                                        setChapterSubjectId(activeSubjectId);
+                                        setAddChapterOpen(true);
+                                      }}
+                                    >
+                                      <Plus className="h-4 w-4 mr-2" />Add Chapter
+                                    </Button>
                                 </DialogTrigger>
                                 <DialogContent>
                                     <DialogHeader>
@@ -405,7 +431,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                                     <div className="grid gap-4 py-4">
                                     <div className="grid gap-2">
                                         <Label htmlFor="subject-select">Subject</Label>
-                                        <Select onValueChange={(val) => setChapterSubjectId(Number(val))} value={chapterSubjectId ? String(chapterSubjectId) : ''}>
+                                        <Select onValueChange={(val) => setChapterSubjectId(Number(val))} value={chapterSubjectId ? String(chapterSubjectId) : ''} disabled={isSaving}>
                                             <SelectTrigger id="subject-select">
                                                 <SelectValue placeholder="Select a subject" />
                                             </SelectTrigger>
@@ -418,10 +444,15 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                                     </div>
                                     <div className="grid gap-2">
                                         <Label htmlFor="chapter-name">Chapter Name</Label>
-                                        <Input id="chapter-name" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="e.g., Kinematics"/>
+                                        <Input id="chapter-name" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="e.g., Kinematics" disabled={isSaving}/>
                                     </div>
                                     </div>
-                                    <DialogFooter><Button onClick={handleAddChapter}>Add Chapter</Button></DialogFooter>
+                                    <DialogFooter>
+                                      <Button onClick={handleAddChapter} disabled={isSaving}>
+                                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Add Chapter
+                                      </Button>
+                                    </DialogFooter>
                                 </DialogContent>
                             </Dialog>
                         )}
@@ -440,7 +471,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         {chapter.name}
                     </TableCell>
                     {data.modules.map(module => {
-                      const isChecked = !!(data.progress || []).find(p => p.chapter_id === chapter.id && p.module_id === module.id)?.completed;
+                      const progressItem = (data.progress || []).find(p => p.chapter_id === chapter.id && p.module_id === module.id);
+                      const isChecked = !!progressItem?.completed;
                       return (
                         <TableCell key={module.id} className="text-center">
                             <Checkbox
