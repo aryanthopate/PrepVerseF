@@ -19,10 +19,10 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 interface ChartDataItem {
-  date: string;
+  date: string; // YYYY-MM-DD
   subjects: {
     [subjectName: string]: number;
   };
@@ -64,7 +64,7 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
 
   const { chartData, subjectNames } = data;
   const processedData = chartData.map(item => ({
-      date: item.date,
+      date: format(parseISO(item.date), 'MMM dd'), // Format for display
       ...item.subjects
   }));
 
@@ -127,5 +127,3 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
     </Card>
   );
 }
-
-    

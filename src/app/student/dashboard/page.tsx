@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatDistanceToNow, isToday, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+import { format, formatDistanceToNow, isToday, startOfMonth, endOfMonth, isWithinInterval, parseISO } from 'date-fns';
 import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -156,9 +156,7 @@ export default function StudentDashboard() {
     const monthEnd = endOfMonth(now);
 
     const filteredChartData = progressChartData.chartData.filter(item => {
-        // The date from DB is like 'May 01', we need to parse it correctly.
-        // Append current year to parse it.
-        const itemDate = new Date(`${item.date} ${now.getFullYear()}`);
+        const itemDate = parseISO(item.date); // Date is now YYYY-MM-DD
         return isWithinInterval(itemDate, { start: monthStart, end: monthEnd });
     });
 
@@ -195,6 +193,17 @@ export default function StudentDashboard() {
       { name: 'Incorrect', value: data.total_incorrect_questions || 0 },
   ] : [];
   const QUESTION_COLORS = ['hsl(142.1 76.2% 42.2%)', 'hsl(0 84.2% 60.2%)'];
+
+  const recentActivityChartData = useMemo(() => {
+    if (!data?.questions_last_7_days) return [];
+    return data.questions_last_7_days
+      .map(item => ({
+        // Date from DB is YYYY-MM-DD
+        date: format(parseISO(item.date), 'MMM dd'),
+        count: item.count
+      }))
+      .sort((a,b) => parseISO(a.date) - parseISO(b.date)); // Ensure sorting
+  }, [data?.questions_last_7_days]);
 
   if (loading || !data) {
     return (
@@ -438,7 +447,7 @@ export default function StudentDashboard() {
                 </CardHeader>
                 <CardContent className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                        <RechartsBarChart data={data.questions_last_7_days || []}>
+                        <RechartsBarChart data={recentActivityChartData}>
                            <defs><linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} /><stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} /></linearGradient></defs>
                             <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false}/>
                             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false}/>
