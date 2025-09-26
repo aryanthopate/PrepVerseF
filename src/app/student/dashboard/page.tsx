@@ -50,6 +50,8 @@ interface DashboardData {
   today_goals_completed: number;
   today_goals: Goal[] | null;
   total_questions_logged: number;
+  total_correct_questions: number;
+  total_incorrect_questions: number;
   questions_last_7_days: { date: string; count: number }[];
   total_tests_completed: number;
   avg_test_score: number;
@@ -132,6 +134,12 @@ export default function StudentDashboard() {
   const totalGoalsCount = todayGoals.length;
   const goalData = [{ name: 'Completed', value: completedGoalsCount }, { name: 'Remaining', value: totalGoalsCount - completedGoalsCount }];
   const GOAL_COLORS = ['hsl(var(--primary))', 'hsl(var(--muted))'];
+
+  const questionAccuracyData = data ? [
+      { name: 'Correct', value: data.total_correct_questions },
+      { name: 'Incorrect', value: data.total_incorrect_questions },
+  ] : [];
+  const QUESTION_COLORS = ['hsl(142.1 76.2% 42.2%)', 'hsl(0 84.2% 60.2%)'];
 
   if (loading || !data) {
     return (
@@ -222,11 +230,46 @@ export default function StudentDashboard() {
               </CardContent>
               <CardFooter><Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap"><Link href="/student/progress">View Progress Grid <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></CardFooter>
           </Card>
-          <Card className="flex flex-col justify-between">
+          <Card className="flex flex-col">
               <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><HelpCircle className="text-primary" />Questions Logged</CardTitle></CardHeader>
-              <CardContent className="flex-1 flex flex-col justify-center text-center">
-                   <div className="text-3xl md:text-4xl font-extrabold">{data.total_questions_logged.toLocaleString()}</div>
-                   <p className="text-xs text-muted-foreground">Total Questions</p>
+               <CardContent className="flex-1 flex items-center justify-center">
+                 {data.total_questions_logged > 0 ? (
+                  <div className="w-full h-full flex gap-4 items-center">
+                    <div className="h-24 w-24 relative flex-shrink-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={questionAccuracyData} dataKey="value" stroke="none" innerRadius="70%" outerRadius="100%">
+                            {questionAccuracyData.map((entry, index) => <Cell key={`cell-${index}`} fill={QUESTION_COLORS[index % QUESTION_COLORS.length]} />)}
+                          </Pie>
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-xl font-bold">{data.total_questions_logged.toLocaleString()}</span>
+                        <span className="text-xs text-muted-foreground">Total</span>
+                      </div>
+                    </div>
+                     <div className="space-y-2 text-sm">
+                        <div className="flex items-center gap-2">
+                           <div className="h-3 w-3 rounded-full bg-green-500"/>
+                           <div>
+                                <p className="font-semibold">{data.total_correct_questions.toLocaleString()}</p>
+                                <p className="text-xs text-muted-foreground">Correct</p>
+                           </div>
+                        </div>
+                         <div className="flex items-center gap-2">
+                           <div className="h-3 w-3 rounded-full bg-red-500"/>
+                           <div>
+                                <p className="font-semibold">{data.total_incorrect_questions.toLocaleString()}</p>
+                                <p className="text-xs text-muted-foreground">Incorrect</p>
+                           </div>
+                        </div>
+                     </div>
+                  </div>
+                 ) : (
+                    <div className="text-center text-muted-foreground">
+                        <p>No questions logged yet.</p>
+                    </div>
+                 )}
               </CardContent>
               <CardFooter><Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap"><Link href="/student/questions">View Logs <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></CardFooter>
           </Card>
@@ -354,3 +397,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
