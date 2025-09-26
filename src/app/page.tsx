@@ -1,10 +1,15 @@
 
+"use client";
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Rocket, Target, BarChart, ArrowRight, BookOpen, Users, CheckCircle, Star, Quote } from 'lucide-react';
 import { MarketingHeader } from '@/components/marketing-header';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel';
+import Autoplay from "embla-carousel-autoplay";
+import React from 'react';
 
 export default function HomePage() {
   const features = [
@@ -50,6 +55,18 @@ export default function HomePage() {
       text: "The goal-setting feature is brilliant. It helped me focus my efforts and I saw a 15% improvement in my GPA in one semester.",
     },
   ];
+  
+  const carouselImages = [
+    { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard" },
+    { src: "/img/features-1.png", alt: "Features Page Screenshot", hint: "features list" },
+    { src: "/img/features-2.png", alt: "Goal Setting Screenshot", hint: "goals chart" },
+    { src: "/img/features-3.png", alt: "Progress Grid Screenshot", hint: "progress tracking" },
+    { src: "/img/features-4.png", alt: "Test Analysis Screenshot", hint: "analytics graph" },
+  ];
+
+  const plugin = React.useRef(
+    Autoplay({ delay: 3000, stopOnInteraction: true })
+  )
 
   return (
     <div className="flex flex-col min-h-dvh bg-background text-foreground">
@@ -83,7 +100,20 @@ export default function HomePage() {
                 <div className="absolute -inset-2 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-lg"></div>
                  <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
                     <CardContent className="p-2">
-                        <img src="/img/dashplacehold.png" alt="App Screenshot" className="rounded-lg" data-ai-hint="app dashboard" />
+                        <Carousel 
+                          plugins={[plugin.current]}
+                          className="w-full"
+                          onMouseEnter={plugin.current.stop}
+                          onMouseLeave={plugin.current.reset}
+                        >
+                          <CarouselContent>
+                            {carouselImages.map((image, index) => (
+                              <CarouselItem key={index}>
+                                <img src={image.src} alt={image.alt} className="rounded-lg w-full" data-ai-hint={image.hint} />
+                              </CarouselItem>
+                            ))}
+                          </CarouselContent>
+                        </Carousel>
                     </CardContent>
                 </Card>
             </div>
