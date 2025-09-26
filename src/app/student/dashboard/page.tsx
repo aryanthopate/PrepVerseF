@@ -217,6 +217,9 @@ export default function StudentDashboard() {
                   ) : (
                       <div className="text-center text-muted-foreground">
                           <p>No goals set for today.</p>
+                           <Button asChild variant="link" size="sm">
+                              <Link href="/student/goal">Set some goals!</Link>
+                           </Button>
                       </div>
                   )}
               </CardContent>
