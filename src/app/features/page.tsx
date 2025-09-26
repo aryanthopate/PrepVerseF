@@ -9,9 +9,10 @@ import { Rocket, ArrowRight, BarChart, Users, Target, BookOpen, HelpCircle, File
 import { MarketingHeader } from '@/components/marketing-header';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function FeaturesPage() {
-  const features = [
+  const studentFeatures = [
     {
       id: 'dashboard',
       icon: <BarChart className="h-6 w-6 text-primary" />,
@@ -62,19 +63,40 @@ export default function FeaturesPage() {
       height: 675,
       dataAiHint: "test results"
     },
+  ];
+
+  const parentFeatures = [
     {
       id: 'sync',
       icon: <Users className="h-6 w-6 text-primary" />,
       title: 'Seamless Parent-Student Sync',
       description: 'Parents can securely link their account to their child\'s to view progress, stay informed, and provide encouragement and support.',
-      imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Family+Sync",
-       width: 600,
-      height: 400,
+      imgSrc: "/img/features-5.png",
+      width: 1200,
+      height: 675,
       dataAiHint: "parent child"
+    },
+     {
+      id: 'parent_dashboard',
+      icon: <BarChart className="h-6 w-6 text-primary" />,
+      title: 'Parent Dashboard',
+      description: 'Get a clear, read-only view of your child\'s academic progress, including syllabus completion, test scores, and goal consistency.',
+      imgSrc: "/img/features-6.png",
+       width: 1200,
+      height: 675,
+      dataAiHint: "dashboard analytics"
     },
   ];
 
-  const [activeFeature, setActiveFeature] = useState(features[0]);
+  const [activeView, setActiveView] = useState('student');
+  const activeFeatureSet = activeView === 'student' ? studentFeatures : parentFeatures;
+  const [activeFeature, setActiveFeature] = useState(activeFeatureSet[0]);
+  
+  const handleViewChange = (view: string) => {
+    setActiveView(view);
+    const newFeatureSet = view === 'student' ? studentFeatures : parentFeatures;
+    setActiveFeature(newFeatureSet[0]);
+  };
 
   return (
     <div className="flex flex-col min-h-dvh bg-background text-foreground">
@@ -87,15 +109,24 @@ export default function FeaturesPage() {
               A Smarter Way to Learn
             </h1>
             <p className="mx-auto mt-6 max-w-[700px] text-muted-foreground md:text-xl">
-              PrepVerse is packed with powerful, AI-driven features designed to give you a clear path to academic success. Explore how our tools can transform your study routine.
+              PrepVerse is packed with powerful, AI-driven features designed to give students and parents a clear path to academic success. Explore how our tools can transform the learning journey.
             </p>
           </div>
         </section>
         
         <section className="w-full py-20 md:py-28">
             <div className="container max-w-6xl">
+                <div className="flex justify-center mb-12">
+                   <Tabs defaultValue="student" onValueChange={handleViewChange} className="w-auto">
+                      <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="student">For Students</TabsTrigger>
+                        <TabsTrigger value="parent">For Parents</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                </div>
+            
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-12">
-                  {features.map(feature => (
+                  {activeFeatureSet.map(feature => (
                     <button 
                       key={feature.id}
                       onClick={() => setActiveFeature(feature)}
@@ -143,7 +174,7 @@ export default function FeaturesPage() {
           <div className="max-w-2xl mx-auto">
             <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">Ready to Unlock Your Potential?</h2>
             <p className="mt-4 mb-8 max-w-xl mx-auto text-muted-foreground md:text-lg">
-                Join thousands of successful students who use PrepVerse to conquer their exams. Sign up now and take the first step towards academic excellence.
+                Join thousands of successful students and parents who use PrepVerse to conquer exams. Sign up now and take the first step towards academic excellence.
             </p>
             <Button size="lg" asChild className="group text-lg py-7 px-8">
                 <Link href="/signup">
