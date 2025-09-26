@@ -178,8 +178,10 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             <h1 className="text-2xl font-semibold tracking-tight">{getPageTitle()}</h1>
           </div>
           <div className="flex items-center gap-2">
-            {userRole === 'student' && <UpcomingTestsNotice />}
-            <ThemeToggle />
+            <div className="flex items-center gap-1 rounded-full bg-secondary/50 p-1">
+              {userRole === 'student' && <UpcomingTestsNotice />}
+              <ThemeToggle />
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button

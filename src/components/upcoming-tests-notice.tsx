@@ -44,24 +44,18 @@ export function UpcomingTestsNotice() {
         fetchUpcomingTests();
     }, [user]);
 
-    const hasTestTomorrow = upcomingTests.some(test => isTomorrow(new Date(test.test_date)));
-
-    if (isLoading || upcomingTests.length === 0) {
-        return null; // Don't show anything if loading or no tests
-    }
+    const testsTomorrow = upcomingTests.filter(test => isTomorrow(new Date(test.test_date)));
+    const hasTestTomorrow = testsTomorrow.length > 0;
 
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative">
+                <Button variant="ghost" size="icon" className={cn("relative rounded-full", hasTestTomorrow && "animate-wiggle")}>
                     <Bell className="h-5 w-5" />
                     {hasTestTomorrow && (
-                        <>
-                            <span className="absolute top-1.5 right-1.5 flex h-3 w-3">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-                            </span>
-                        </>
+                        <span className="absolute top-0 right-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+                            {testsTomorrow.length}
+                        </span>
                     )}
                 </Button>
             </PopoverTrigger>
@@ -75,7 +69,7 @@ export function UpcomingTestsNotice() {
                     </div>
                     <ScrollArea className="h-64">
                       <div className="grid gap-2">
-                          {upcomingTests.map((test) => {
+                          {upcomingTests.length > 0 ? upcomingTests.map((test) => {
                               const testDate = new Date(test.test_date);
                               const isTmr = isTomorrow(testDate);
                               const isTod = isToday(testDate);
@@ -99,7 +93,9 @@ export function UpcomingTestsNotice() {
                                       </div>
                                   </div>
                               )
-                          })}
+                          }) : (
+                            <p className="text-sm text-muted-foreground text-center py-4">No upcoming tests scheduled.</p>
+                          )}
                       </div>
                     </ScrollArea>
                 </div>
