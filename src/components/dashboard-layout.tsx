@@ -49,6 +49,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { ThemeToggle } from "./theme-toggle";
 import { Textarea } from "./ui/textarea";
+import { UpcomingTestsNotice } from "./upcoming-tests-notice";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -177,6 +178,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             <h1 className="text-2xl font-semibold tracking-tight">{getPageTitle()}</h1>
           </div>
           <div className="flex items-center gap-2">
+            {userRole === 'student' && <UpcomingTestsNotice />}
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

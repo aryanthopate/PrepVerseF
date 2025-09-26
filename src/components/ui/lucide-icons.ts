@@ -18,7 +18,8 @@ import {
   Trash,
   PlusCircle,
   Plus,
-  Edit
+  Edit,
+  Bell
 } from "lucide-react";
 
 export {
@@ -38,5 +39,6 @@ export {
   Trash,
   PlusCircle,
   Plus,
-  Edit
+  Edit,
+  Bell
 };
