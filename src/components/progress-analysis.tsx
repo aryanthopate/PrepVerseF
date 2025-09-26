@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Card,
   CardContent,
@@ -44,11 +44,26 @@ interface ProgressAnalysisProps {
 
 export function ProgressAnalysis({ data }: ProgressAnalysisProps) {
   const [accordionState, setAccordionState] = useState<string[]>([]);
+  const itemRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
 
   if (!data?.subjects || data.subjects.length === 0) {
     return null; // Don't render the card if there's no data
   }
 
+  const handleAccordionChange = (newValues: string[]) => {
+    // Find the item that was just added
+    if (newValues.length > accordionState.length) {
+      const newlyOpenedItem = newValues.find(value => !accordionState.includes(value));
+      if (newlyOpenedItem) {
+        setTimeout(() => {
+          const element = itemRefs.current.get(newlyOpenedItem);
+          element?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 100); // Small delay to allow for render
+      }
+    }
+    setAccordionState(newValues);
+  };
+  
   const toggleAll = () => {
     if (accordionState.length === data.subjects?.length) {
       setAccordionState([]);
@@ -72,12 +87,18 @@ export function ProgressAnalysis({ data }: ProgressAnalysisProps) {
       </CardHeader>
       <CardContent>
         <ScrollArea className="max-h-[400px] pr-4">
-            <Accordion type="multiple" value={accordionState} onValueChange={setAccordionState} className="w-full space-y-2">
+            <Accordion type="multiple" value={accordionState} onValueChange={handleAccordionChange} className="w-full space-y-2">
             {data.subjects.map((subject) => {
                 const completionPercentage = subject.total_modules > 0 ? (subject.completed_modules / subject.total_modules) * 100 : 0;
+                const itemValue = `subject-${subject.id}`;
 
                 return (
-                <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border-b-0">
+                <AccordionItem 
+                    value={itemValue} 
+                    key={subject.id} 
+                    className="border-b-0"
+                    ref={el => itemRefs.current.set(itemValue, el)}
+                >
                     <div className="p-4 rounded-lg bg-muted/50">
                     <AccordionTrigger className="py-0 hover:no-underline">
                         <div className="flex flex-col w-full text-left">
