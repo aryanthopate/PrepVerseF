@@ -117,7 +117,7 @@ export default function HomePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                {features.map((feature, i) => (
                   <div key={i} className="animate-fade-in-up" style={{ animationDelay: `${'0.1' * (i + 1)}s`}}>
-                    <Card className="bg-background/50 h-full transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-xl hover:shadow-primary/10">
+                    <Card className="bg-background/50 h-full transform-gpu transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_0_25px_hsl(var(--primary)/0.2)]">
                         <CardHeader className="flex flex-col items-center text-center">
                         <div className="p-4 rounded-full bg-primary/10 mb-4">
                             {feature.icon}
