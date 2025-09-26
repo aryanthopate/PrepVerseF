@@ -111,7 +111,7 @@ export default function SettingsPage() {
         });
     };
 
-    const handleResetSecretKey = async () => {
+    const handleResetSecretKey = () => {
         if (!user) return;
         
         startResetKeyTransition(async () => {
@@ -120,9 +120,8 @@ export default function SettingsPage() {
             if (error) {
                 toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
             } else {
-                toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset. It will be updated on your profile page." });
-                // We don't need to refetch here, the profile page will fetch the new key on navigation.
-                router.refresh();
+                toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
+                router.refresh(); // Refresh server components to get new key on profile page
             }
         });
     };
@@ -258,7 +257,10 @@ export default function SettingsPage() {
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={handleResetSecretKey}>Continue</AlertDialogAction>
+                                        <AlertDialogAction onClick={handleResetSecretKey} disabled={isResetKeyPending}>
+                                            {isResetKeyPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                            Continue
+                                        </AlertDialogAction>
                                         </AlertDialogFooter>
                                     </AlertDialogContent>
                                 </AlertDialog>
