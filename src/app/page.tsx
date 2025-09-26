@@ -83,7 +83,7 @@ export default function HomePage() {
                 <div className="absolute -inset-2 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-lg"></div>
                  <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
                     <CardContent className="p-2">
-                        <img src="https://picsum.photos/seed/dashboard/1200/640" alt="App Screenshot" className="rounded-lg" data-ai-hint="app dashboard" />
+                        <img src="https://storage.googleapis.com/project-spark-b6b0c.appspot.com/static/prepverse_dashboard.png" alt="App Screenshot" className="rounded-lg" data-ai-hint="app dashboard" />
                     </CardContent>
                 </Card>
             </div>
