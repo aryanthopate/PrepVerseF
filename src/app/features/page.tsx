@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Rocket, ArrowRight, BarChart, Users, Target, BookOpen, HelpCircle, FileText, CheckCircle, Lightbulb } from 'lucide-react';
 import { MarketingHeader } from '@/components/marketing-header';
+import Image from 'next/image';
 
 export default function FeaturesPage() {
   const features = [
@@ -11,35 +12,45 @@ export default function FeaturesPage() {
       icon: <BarChart className="h-8 w-8 text-primary" />,
       title: 'Dynamic Dashboard',
       description: 'Get an instant overview of your academic performance, daily goals, upcoming tests, and syllabus progress in one centralized hub.',
-      imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Dashboard+View",
+      imgSrc: "/img/dashplacehold.png",
+      width: 1200,
+      height: 675,
       dataAiHint: "dashboard analytics"
     },
     {
       icon: <Target className="h-8 w-8 text-primary" />,
       title: 'Advanced Goal Setting',
       description: 'Set daily goals and track your consistency with a visual heatmap. Our analytics help you understand your goal-setting habits over time.',
-      imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Goal+Tracker",
+      imgSrc: "/img/features-1.png",
+      width: 1200,
+      height: 675,
       dataAiHint: "goal setting"
     },
     {
       icon: <BookOpen className="h-8 w-8 text-primary" />,
       title: 'Interactive Progress Grid',
       description: 'Break down your entire syllabus by subject, chapter, and module. Check off items as you complete them and visually track your completion.',
-      imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Progress+Grid",
+      imgSrc: "/img/features-2.png",
+       width: 1200,
+      height: 675,
       dataAiHint: "study checklist"
     },
     {
       icon: <HelpCircle className="h-8 w-8 text-primary" />,
       title: 'Intelligent Question Log',
       description: 'Log every question you solve. Our AI analyzes your accuracy by subject and chapter to identify your strengths and focus areas.',
-      imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Question+Analysis",
+      imgSrc: "/img/features-3.png",
+       width: 1200,
+      height: 675,
       dataAiHint: "data analysis"
     },
     {
       icon: <FileText className="h-8 w-8 text-primary" />,
       title: 'In-Depth Test Analysis',
       description: 'Record mock test results to analyze your scores, accuracy, and performance over time. Categorize tests to track progress for specific exams.',
-      imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Test+Scores",
+      imgSrc: "/img/features-4.png",
+       width: 1200,
+      height: 675,
       dataAiHint: "test results"
     },
     {
@@ -47,6 +58,8 @@ export default function FeaturesPage() {
       title: 'Seamless Parent-Student Sync',
       description: 'Parents can securely link their account to their child\'s to view progress, stay informed, and provide encouragement and support.',
       imgSrc: "https://placehold.co/600x400/1a1a1a/ffffff?text=Family+Sync",
+       width: 600,
+      height: 400,
       dataAiHint: "parent child"
     },
   ];
@@ -87,7 +100,13 @@ export default function FeaturesPage() {
                         </div>
                         <div className={`relative ${index % 2 === 1 ? 'md:order-1' : ''}`}>
                            <div className="absolute -inset-4 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent blur-lg -z-10"></div>
-                           <img src={feature.imgSrc} alt={feature.title} className="rounded-xl shadow-2xl shadow-primary/10" data-ai-hint={feature.dataAiHint} />
+                           <Image 
+                            src={feature.imgSrc} 
+                            alt={feature.title} 
+                            width={feature.width}
+                            height={feature.height}
+                            className="rounded-xl shadow-2xl shadow-primary/10" 
+                            data-ai-hint={feature.dataAiHint} />
                         </div>
                     </div>
                 ))}
