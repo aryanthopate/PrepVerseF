@@ -36,6 +36,8 @@ import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+
 
 interface Goal {
   id: number;
@@ -44,8 +46,15 @@ interface Goal {
   created_at: string;
 }
 
+interface SubjectProgress {
+    subject_id: number;
+    subject_name: string;
+    progress_percent: number;
+}
+
 interface DashboardData {
   progress_percent: number;
+  subject_progress: SubjectProgress[] | null;
   today_goals_set: number;
   today_goals_completed: number;
   today_goals: Goal[] | null;
@@ -72,6 +81,7 @@ export default function StudentDashboard() {
   const [progressChartData, setProgressChartData] = useState<ProgressOverTimeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
+  const [progressView, setProgressView] = useState('overall');
 
   const fetchData = async () => {
     if (!user) return;
@@ -128,6 +138,21 @@ export default function StudentDashboard() {
     } else {
        await fetchData(); 
     }
+  };
+  
+  const currentProgress = useMemo(() => {
+      if (!data) return { label: 'Overall', value: 0 };
+      if (progressView === 'overall') {
+          return { label: 'Overall Completion', value: data.progress_percent || 0 };
+      }
+      const subjectData = data.subject_progress?.find(s => String(s.subject_id) === progressView);
+      return { label: subjectData?.subject_name || 'Subject', value: subjectData?.progress_percent || 0 };
+  }, [data, progressView]);
+  
+  const getProgressColor = (percentage: number) => {
+      if (percentage < 33) return 'bg-red-500';
+      if (percentage < 66) return 'bg-orange-500';
+      return 'bg-green-500';
   };
 
   const completedGoalsCount = todayGoals.filter(g => g.is_completed).length;
@@ -223,13 +248,39 @@ export default function StudentDashboard() {
               </CardFooter>
           </Card>
            <Card className="flex flex-col justify-between">
-              <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><BookOpen className="text-primary" />Syllabus Progress</CardTitle></CardHeader>
-              <CardContent className="flex-1 flex flex-col justify-center">
-                   <div className="flex items-center justify-between mb-2"><span className="text-sm text-muted-foreground">Overall Completion</span><span className="text-xl md:text-2xl font-bold">{data.progress_percent.toFixed(1)}%</span></div>
-                   <Progress value={data.progress_percent} />
-              </CardContent>
-              <CardFooter><Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap"><Link href="/student/progress">View Progress Grid <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></CardFooter>
-          </Card>
+            <CardHeader className="pb-2 flex-row items-center justify-between">
+                <CardTitle className="text-base font-medium flex items-center gap-2">
+                    <BookOpen className="text-primary" />Syllabus Progress
+                </CardTitle>
+                <Select value={progressView} onValueChange={setProgressView}>
+                    <SelectTrigger className="w-auto h-7 text-xs [&>span]:line-clamp-1 [&>span]:w-16">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="overall">Overall</SelectItem>
+                        {data.subject_progress?.map(s => (
+                            <SelectItem key={s.subject_id} value={String(s.subject_id)}>{s.subject_name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </CardHeader>
+            <CardContent className="flex-1 flex flex-col justify-center">
+                <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm text-muted-foreground">{currentProgress.label}</span>
+                    <span className="text-xl md:text-2xl font-bold">{currentProgress.value.toFixed(1)}%</span>
+                </div>
+                <Progress 
+                    value={currentProgress.value} 
+                    indicatorClassName={getProgressColor(currentProgress.value)}
+                    className="h-3 [&>div]:bg-gradient-to-r [&>div]:from-transparent [&>div]:via-white/30 [&>div]:to-transparent"
+                />
+            </CardContent>
+            <CardFooter>
+                <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
+                    <Link href="/student/progress">View Progress Grid <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                </Button>
+            </CardFooter>
+        </Card>
           <Card className="flex flex-col">
               <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><HelpCircle className="text-primary" />Questions Logged</CardTitle></CardHeader>
                <CardContent className="flex-1 flex items-center justify-center">
@@ -397,7 +448,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    
-
-    
