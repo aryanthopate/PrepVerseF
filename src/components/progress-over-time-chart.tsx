@@ -116,22 +116,19 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
                     />
                     <Legend wrapperStyle={{fontSize: "0.8rem"}} />
                     {(subjectNames || []).map((subject, index) => (
-                        showLine ? (
-                            <Line 
-                                key={subject}
-                                type="monotone" 
-                                dataKey={subject} 
-                                stroke={COLORS[index % COLORS.length]} 
-                                strokeWidth={2}
-                                dot={false}
-                            />
-                        ) : (
-                             <Scatter
-                                key={subject}
-                                dataKey={subject}
-                                fill={COLORS[index % COLORS.length]}
-                            />
-                        )
+                      <React.Fragment key={subject}>
+                        <Line
+                            type="monotone" 
+                            dataKey={subject} 
+                            stroke={COLORS[index % COLORS.length]} 
+                            strokeWidth={showLine ? 2 : 0}
+                            dot={false}
+                        />
+                        <Scatter
+                            dataKey={subject}
+                            fill={COLORS[index % COLORS.length]}
+                        />
+                      </React.Fragment>
                     ))}
                 </ComposedChart>
             </ResponsiveContainer>
