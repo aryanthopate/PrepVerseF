@@ -111,13 +111,13 @@ export default function HomePage() {
                           <CarouselContent>
                             {carouselImages.map((image, index) => (
                               <CarouselItem key={index}>
-                                <div className="h-full w-full flex items-center justify-center p-1 bg-muted/20 rounded-lg">
+                                <div className="aspect-video w-full overflow-hidden rounded-lg bg-muted/20">
                                     <Image 
                                     src={image.src} 
                                     alt={image.alt} 
                                     width={1200}
-                                    height={792}
-                                    className="rounded-md object-contain h-full w-auto"
+                                    height={675}
+                                    className="h-full w-full object-cover"
                                     data-ai-hint={image.hint}
                                     priority={index === 0}
                                     />
