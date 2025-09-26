@@ -138,14 +138,23 @@ export default function TestsPage() {
     return new Map(data.subjects.map(s => [s.id, s.name]));
   }, [data?.subjects]);
 
-  const { scheduledTests, completedTests } = useMemo(() => {
+  const { scheduledTests, completedTests, overdueTests } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     
-    const scheduled = data?.tests.filter(t => new Date(t.test_date) >= today && t.status === 'scheduled').sort((a,b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime()) || [];
-    const completed = data?.tests.filter(t => t.status === 'completed') || [];
+    const allTests = data?.tests || [];
 
-    return { scheduledTests: scheduled, completedTests: completed };
+    const scheduled = allTests
+      .filter(t => t.status === 'scheduled' && new Date(t.test_date) >= today)
+      .sort((a, b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime());
+
+    const overdue = allTests
+      .filter(t => t.status === 'scheduled' && new Date(t.test_date) < today)
+      .sort((a, b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime());
+
+    const completed = allTests.filter(t => t.status === 'completed');
+
+    return { scheduledTests: scheduled, completedTests: completed, overdueTests: overdue };
   }, [data?.tests]);
 
   const filteredTests = useMemo(() => {
@@ -298,6 +307,53 @@ export default function TestsPage() {
           </CardHeader>
         </Card>
 
+        {overdueTests.length > 0 && (
+          <Card className="border-orange-500/50 bg-orange-500/5">
+            <CardHeader>
+              <CardTitle className="text-orange-600 dark:text-orange-400">Action Required</CardTitle>
+              <CardDescription>
+                You have tests that are past their scheduled date. Please enter the marks to complete your analysis.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {overdueTests.map(test => (
+                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
+                     <CardHeader className="cursor-pointer flex-grow p-6" onClick={() => handleUpdateScheduledTest(test)}>
+                        <div className='flex flex-row items-start justify-between'>
+                         <div>
+                           <p className="text-lg font-semibold">{test.name}</p>
+                           <p className="text-sm text-muted-foreground">
+                             Scheduled for: {new Date(test.test_date).toLocaleDateString()}
+                           </p>
+                         </div>
+                       </div>
+                       <div className="flex items-center justify-between text-sm text-primary font-medium mt-4">
+                         <span>Enter Marks</span>
+                         <ArrowRight className="h-4 w-4" />
+                       </div>
+                     </CardHeader>
+                      <CardFooter className="p-2 border-t flex justify-end">
+                        <Button 
+                           variant="ghost" 
+                           size="icon" 
+                           className="h-8 w-8"
+                           onClick={(e) => {
+                             e.stopPropagation();
+                             handleDelete(test.id);
+                           }}
+                         >
+                           <Trash className="h-4 w-4" />
+                           <span className="sr-only">Delete scheduled test</span>
+                         </Button>
+                     </CardFooter>
+                   </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Scheduled Tests</CardTitle>
@@ -345,7 +401,7 @@ export default function TestsPage() {
           </CardContent>
         </Card>
 
-        {completedTests.length === 0 && scheduledTests.length === 0 && (
+        {completedTests.length === 0 && scheduledTests.length === 0 && overdueTests.length === 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Get Started with Test Analysis</CardTitle>
@@ -844,3 +900,6 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
     
 
 
+
+
+    
