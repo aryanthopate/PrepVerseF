@@ -110,7 +110,8 @@ export default function FeaturesPage() {
       <main className="flex-1">
         <section className="relative w-full pt-24 pb-20 md:pt-32 md:pb-28">
           <div className="absolute top-0 left-0 -z-10 h-full w-full bg-background">
-             <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+            <div className="absolute bottom-0 left-[-20%] right-auto top-auto h-[500px] w-[500px] -translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+            <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
            </div>
           <div className="container text-center animate-fade-in-down">
             <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm font-medium text-primary mb-4">Core Features</div>
