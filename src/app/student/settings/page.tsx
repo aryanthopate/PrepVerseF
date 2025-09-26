@@ -1,19 +1,34 @@
 
 "use client";
-import React, { useState, useTransition } from 'react';
+import React, { useState, useTransition, useEffect } from 'react';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { useAuth } from "@/context/auth-context";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase-client';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 export default function SettingsPage() {
-    const { user, loading: authLoading } = useAuth();
+    const { user, loading: authLoading, refetchUser } = useAuth();
     const { toast } = useToast();
+
+    // Name change state
+    const [name, setName] = useState('');
+    const [isNamePending, startNameTransition] = useTransition();
 
     // Email change state
     const [newEmail, setNewEmail] = useState('');
@@ -23,6 +38,35 @@ export default function SettingsPage() {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isPasswordPending, startPasswordTransition] = useTransition();
+
+    const [isResetKeyPending, startResetKeyTransition] = useTransition();
+
+    useEffect(() => {
+        if (user) {
+            setName(user.name || '');
+        }
+    }, [user]);
+
+    const handleNameChange = async () => {
+        if (!user || !name.trim()) {
+            toast({ variant: 'destructive', title: "Name cannot be empty."});
+            return;
+        }
+
+        startNameTransition(async () => {
+            const { error } = await supabase
+                .from('profiles')
+                .update({ name: name.trim() })
+                .eq('id', user.id);
+
+            if (error) {
+                toast({ variant: 'destructive', title: "Error", description: `Could not update name. ${error.message}` });
+            } else {
+                await refetchUser();
+                toast({ title: "Name Updated Successfully" });
+            }
+        });
+    };
 
     const handleEmailChange = async () => {
         if (!user || !newEmail.trim()) {
@@ -65,14 +109,53 @@ export default function SettingsPage() {
         });
     };
 
+    const handleResetSecretKey = async () => {
+        if (!user) return;
+        
+        startResetKeyTransition(async () => {
+            const { error } = await supabase.rpc('reset_student_key', { p_student_id: user.id });
+
+            if (error) {
+                toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
+            } else {
+                toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
+            }
+        });
+    };
+
     return (
         <DashboardLayout userRole={user?.role || 'student'}>
             <div className="grid gap-6">
                 <Card>
                     <CardHeader>
                         <CardTitle>Account Settings</CardTitle>
-                        <CardDescription>Manage your account email and password.</CardDescription>
+                        <CardDescription>Manage your account name, email and password.</CardDescription>
                     </CardHeader>
+                </Card>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Change Name</CardTitle>
+                        <CardDescription>Update your display name.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="full-name">Full Name</Label>
+                            <Input 
+                                id="full-name" 
+                                type="text"
+                                value={name} 
+                                onChange={(e) => setName(e.target.value)} 
+                                disabled={isNamePending || authLoading}
+                                placeholder="Your full name"
+                            />
+                        </div>
+                        <div className="flex justify-end">
+                            <Button onClick={handleNameChange} disabled={isNamePending || !name || authLoading || name === user?.name}>
+                                {isNamePending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Save Name
+                            </Button>
+                        </div>
+                    </CardContent>
                 </Card>
                 <Card>
                     <CardHeader>
@@ -139,6 +222,46 @@ export default function SettingsPage() {
                         </div>
                     </CardContent>
                 </Card>
+
+                {user?.role === 'student' && (
+                     <Card className="border-destructive">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-destructive">
+                                <AlertTriangle />
+                                Danger Zone
+                            </CardTitle>
+                            <CardDescription>These are sensitive actions that cannot be undone.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 p-4">
+                                <div>
+                                    <h3 className="font-semibold">Reset Secret Key</h3>
+                                    <p className="text-sm text-muted-foreground">This will generate a new secret key and invalidate the old one. Any parents currently linked will lose access and need the new key.</p>
+                                </div>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                         <Button variant="destructive" disabled={isResetKeyPending}>
+                                            {isResetKeyPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                            Reset Secret Key
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This action cannot be undone. Resetting your key will disconnect any linked parent accounts. They will need to re-link using the new key.
+                                        </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleResetSecretKey}>Continue</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
         </DashboardLayout>
     );

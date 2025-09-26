@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useTransition } from 'react';
+import React, { useState, useTransition, useEffect } from 'react';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -12,8 +12,12 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase-client';
 
 export default function SettingsPage() {
-    const { user, loading: authLoading } = useAuth();
+    const { user, loading: authLoading, refetchUser } = useAuth();
     const { toast } = useToast();
+
+    // Name change state
+    const [name, setName] = useState('');
+    const [isNamePending, startNameTransition] = useTransition();
 
     // Email change state
     const [newEmail, setNewEmail] = useState('');
@@ -23,6 +27,33 @@ export default function SettingsPage() {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isPasswordPending, startPasswordTransition] = useTransition();
+    
+    useEffect(() => {
+        if (user) {
+            setName(user.name || '');
+        }
+    }, [user]);
+
+    const handleNameChange = async () => {
+        if (!user || !name.trim()) {
+            toast({ variant: 'destructive', title: "Name cannot be empty."});
+            return;
+        }
+
+        startNameTransition(async () => {
+            const { error } = await supabase
+                .from('profiles')
+                .update({ name: name.trim() })
+                .eq('id', user.id);
+
+            if (error) {
+                toast({ variant: 'destructive', title: "Error", description: `Could not update name. ${error.message}` });
+            } else {
+                await refetchUser();
+                toast({ title: "Name Updated Successfully" });
+            }
+        });
+    };
 
     const handleEmailChange = async () => {
         if (!user || !newEmail.trim()) {
@@ -71,9 +102,36 @@ export default function SettingsPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle>Account Settings</CardTitle>
-                        <CardDescription>Manage your account email and password.</CardDescription>
+                        <CardDescription>Manage your account name, email and password.</CardDescription>
                     </CardHeader>
                 </Card>
+
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Change Name</CardTitle>
+                        <CardDescription>Update your display name.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="full-name">Full Name</Label>
+                            <Input 
+                                id="full-name" 
+                                type="text"
+                                value={name} 
+                                onChange={(e) => setName(e.target.value)} 
+                                disabled={isNamePending || authLoading}
+                                placeholder="Your full name"
+                            />
+                        </div>
+                        <div className="flex justify-end">
+                            <Button onClick={handleNameChange} disabled={isNamePending || !name || authLoading || name === user?.name}>
+                                {isNamePending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Save Name
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+
                 <Card>
                     <CardHeader>
                         <CardTitle>Change Email</CardTitle>
