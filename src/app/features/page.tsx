@@ -137,24 +137,26 @@ export default function FeaturesPage() {
                     </Tabs>
                 </div>
             
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-12">
-                  {activeFeatureSet.map(feature => (
-                    <button 
-                      key={feature.id}
-                      onClick={() => setActiveFeature(feature)}
-                      className={cn(
-                        "group flex flex-col items-center justify-center text-center p-4 rounded-lg transition-all duration-300",
-                        activeFeature?.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
-                      )}
-                    >
-                      <div className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-background transition-all duration-300",
-                        activeFeature?.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
-                      )}>
-                        {feature.icon}
-                      </div>
-                      <h3 className="mt-4 text-sm font-semibold">{feature.title}</h3>
-                    </button>
-                  ))}
+                <div className="flex justify-center mb-12">
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {activeFeatureSet.map(feature => (
+                      <button 
+                        key={feature.id}
+                        onClick={() => setActiveFeature(feature)}
+                        className={cn(
+                          "group flex flex-col items-center justify-center text-center p-4 rounded-lg transition-all duration-300",
+                          activeFeature?.id === feature.id ? 'bg-primary/10' : 'hover:bg-muted/50'
+                        )}
+                      >
+                        <div className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-background transition-all duration-300",
+                          activeFeature?.id === feature.id ? 'bg-primary/20 text-primary scale-110' : 'group-hover:bg-primary/10 group-hover:text-primary'
+                        )}>
+                          {feature.icon}
+                        </div>
+                        <h3 className="mt-4 text-sm font-semibold">{feature.title}</h3>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 
                 {activeFeature && (
