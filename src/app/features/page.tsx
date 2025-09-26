@@ -166,7 +166,7 @@ export default function FeaturesPage() {
               {activeFeature && (
                 <div key={activeFeature.id} className="relative animate-fade-in">
                   <div className="relative overflow-hidden rounded-xl">
-                     <div className="absolute -inset-4 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent blur-lg -z-10 animate-fade-in [animation-delay:0.2s]"></div>
+                     <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent blur-md -z-10 animate-fade-in [animation-delay:0.2s]"></div>
                      <Image 
                       src={activeFeature.imgSrc} 
                       alt={activeFeature.title} 
