@@ -58,11 +58,11 @@ export default function HomePage() {
   ];
   
   const carouselImages = [
-    { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard", width: 1200, height: 792 },
-    { src: "/img/chapproplacehold.png", alt: "Progress Grid Screenshot", hint: "features list", width: 1200, height: 792 },
-    { src: "/img/goalsplacehold.png", alt: "Goal Setting Screenshot", hint: "goals chart", width: 1200, height: 792 },
-    { src: "/img/quelogplacehold.png", alt: "Question Log Screenshot", hint: "progress tracking", width: 1200, height: 792 },
-    { src: "/img/testlogplacehold.png", alt: "Test Analysis Screenshot", hint: "analytics graph", width: 1200, height: 792 },
+    { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard" },
+    { src: "/img/chapproplacehold.png", alt: "Progress Grid Screenshot", hint: "features list" },
+    { src: "/img/goalsplacehold.png", alt: "Goal Setting Screenshot", hint: "goals chart" },
+    { src: "/img/quelogplacehold.png", alt: "Question Log Screenshot", hint: "progress tracking" },
+    { src: "/img/testlogplacehold.png", alt: "Test Analysis Screenshot", hint: "analytics graph" },
   ];
 
   const plugin = React.useRef(
@@ -111,15 +111,17 @@ export default function HomePage() {
                           <CarouselContent>
                             {carouselImages.map((image, index) => (
                               <CarouselItem key={index}>
-                                <Image 
-                                  src={image.src} 
-                                  alt={image.alt} 
-                                  width={image.width}
-                                  height={image.height}
-                                  className="rounded-lg w-full h-auto"
-                                  data-ai-hint={image.hint}
-                                  priority={index === 0}
-                                />
+                                <div className="h-full w-full flex items-center justify-center p-1 bg-muted/20 rounded-lg">
+                                    <Image 
+                                    src={image.src} 
+                                    alt={image.alt} 
+                                    width={1200}
+                                    height={792}
+                                    className="rounded-md object-contain h-full w-auto"
+                                    data-ai-hint={image.hint}
+                                    priority={index === 0}
+                                    />
+                                </div>
                               </CarouselItem>
                             ))}
                           </CarouselContent>
