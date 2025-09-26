@@ -30,6 +30,7 @@ import {
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatDistanceToNow } from 'date-fns';
+import { ProgressAnalysis, type ProgressAnalysisData } from '@/components/progress-analysis';
 
 interface DashboardData {
   progress_percent: number;
@@ -46,22 +47,31 @@ export default function StudentDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [analysisData, setAnalysisData] = useState<ProgressAnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       if (!user) return;
       setLoading(true);
-      const { data: dashboardData, error } = await supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id });
+      
+      const [overviewRes, analysisRes] = await Promise.all([
+        supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
+        supabase.rpc('get_progress_analysis_data', { p_user_id: user.id })
+      ]);
 
-      if (error) {
-        console.error("Error fetching dashboard data:", error);
+      const { data: dashboardData, error: overviewError } = overviewRes;
+      const { data: progressAnalysisData, error: analysisError } = analysisRes;
+
+      if (overviewError || analysisError) {
+        console.error("Error fetching dashboard data:", overviewError || analysisError);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
         setLoading(false);
         return;
       }
 
       setData(dashboardData);
+      setAnalysisData(progressAnalysisData);
       setLoading(false);
     }
     fetchData();
@@ -90,6 +100,7 @@ export default function StudentDashboard() {
                     <Skeleton className="lg:col-span-3 h-64" />
                     <Skeleton className="lg:col-span-2 h-64" />
                 </div>
+                <Skeleton className="h-80 w-full" />
             </div>
         </DashboardLayout>
     )
@@ -195,6 +206,8 @@ export default function StudentDashboard() {
               </CardFooter>
           </Card>
         </div>
+
+        {analysisData && <ProgressAnalysis data={analysisData} />}
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
