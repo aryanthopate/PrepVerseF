@@ -66,7 +66,7 @@ export default function HomePage() {
            </div>
           <div className="container text-center">
             <div className="animate-fade-in-down">
-                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.15)'}}>
+                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.2)'}}>
                 <span className="bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
                     Conquer Your Exams
                 </span>
@@ -139,7 +139,7 @@ export default function HomePage() {
         <section className="w-full py-20 md:py-28">
           <div className="container">
             <div className="max-w-2xl mx-auto text-center mb-12">
-               <h2 className="text-3xl font-bold tracking-tighter">Loved by High-Achievers</h2>
+               <h2 className="text-3xl font-bold tracking-tighter" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.2)'}}>Loved by High-Achievers</h2>
                <p className="text-muted-foreground mt-2 md:text-lg">Don't just take our word for it. Here's what others are saying.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -169,7 +169,7 @@ export default function HomePage() {
 
         <section className="container py-20 md:py-28 text-center">
           <div className="max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">Ready to Excel?</h2>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.2)'}}>Ready to Excel?</h2>
             <p className="mt-4 mb-8 max-w-xl mx-auto text-muted-foreground md:text-lg">
                 Join PrepVerse today and transform your academic journey. It's time to take control and achieve your goals.
             </p>
