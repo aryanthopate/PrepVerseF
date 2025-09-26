@@ -50,6 +50,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/
 import { ThemeToggle } from "./theme-toggle";
 import { Textarea } from "./ui/textarea";
 import { UpcomingTestsNotice } from "./upcoming-tests-notice";
+import { PastTestsNotice } from "./past-tests-notice";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -213,7 +214,10 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             </DropdownMenu>
           </div>
         </header>
-        <main className="flex-1 p-4 sm:px-6 sm:py-4">{children}</main>
+        <main className="flex-1 p-4 sm:px-6 sm:py-4">
+          {children}
+          {userRole === 'student' && <PastTestsNotice />}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );
