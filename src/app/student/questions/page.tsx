@@ -255,9 +255,9 @@ export default function QuestionsPage() {
   }, [data, accuracyFilter, accuracySubjectId, accuracyChapterId, accuracyCategoryId, accuracyTestId, chapterMap, subjectMap]);
 
   const dailyStats = useMemo(() => {
-    const logsForDay = data?.logs.filter(log => 
+    const logsForDay = (data?.logs || []).filter(log => 
         isEqual(startOfDay(new Date(log.created_at)), startOfDay(selectedDate))
-    ) || [];
+    );
 
     const total = logsForDay.reduce((sum, log) => sum + log.total_questions, 0);
     const correct = logsForDay.reduce((sum, log) => sum + log.correct_questions, 0);
@@ -325,9 +325,9 @@ export default function QuestionsPage() {
     if (!data) return null;
     const { logs, subjects, chapters } = data;
 
-    const totalQuestions = logs.reduce((sum, log) => sum + log.total_questions, 0);
+    const totalQuestions = (logs || []).reduce((sum, log) => sum + log.total_questions, 0);
     
-    const solvedByDay = logs.reduce((acc, log) => {
+    const solvedByDay = (logs || []).reduce((acc, log) => {
         const date = new Date(log.created_at).toISOString().split('T')[0];
         if (!acc[date]) {
             acc[date] = 0;
@@ -338,10 +338,10 @@ export default function QuestionsPage() {
 
     const chartData = Object.entries(solvedByDay).map(([date, count]) => ({ date, count })).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
-    const bySubject = subjects.map(subject => {
-        const subjectChapters = chapters.filter(c => c.subject_id === subject.id);
+    const bySubject = (subjects || []).map(subject => {
+        const subjectChapters = (chapters || []).filter(c => c.subject_id === subject.id);
         const chapterIds = subjectChapters.map(c => c.id);
-        const subjectLogs = logs.filter(log => chapterIds.includes(log.chapter_id));
+        const subjectLogs = (logs || []).filter(log => chapterIds.includes(log.chapter_id));
         const total = subjectLogs.reduce((sum, log) => sum + log.total_questions, 0);
         const correct = subjectLogs.reduce((sum, log) => sum + log.correct_questions, 0);
 
@@ -361,8 +361,8 @@ export default function QuestionsPage() {
     }).sort((a, b) => b.total - a.total);
 
 
-    const allChaptersWithCounts = chapters.map(chapter => {
-      const count = logs.filter(log => log.chapter_id === chapter.id).reduce((sum, log) => sum + log.total_questions, 0);
+    const allChaptersWithCounts = (chapters || []).map(chapter => {
+      const count = (logs || []).filter(log => log.chapter_id === chapter.id).reduce((sum, log) => sum + log.total_questions, 0);
       return { name: chapter.name, count };
     });
 
@@ -397,7 +397,7 @@ export default function QuestionsPage() {
      return <DashboardLayout userRole="student"><p>Could not load data.</p></DashboardLayout>
   }
 
-  const accuracyChapters = data.chapters.filter(c => String(c.subject_id) === accuracySubjectId);
+  const accuracyChapters = (data.chapters || []).filter(c => String(c.subject_id) === accuracySubjectId);
   const accuracyTests = (data.tests || []).filter(t => String(t.category_id) === accuracyCategoryId);
 
   return (
@@ -409,8 +409,8 @@ export default function QuestionsPage() {
               <CardDescription>Track and analyze your question-solving habits to improve your performance.</CardDescription>
             </div>
             <LogQuestionsDialog 
-                subjects={data.subjects} 
-                chapters={data.chapters}
+                subjects={data.subjects || []} 
+                chapters={data.chapters || []}
                 onLogSaved={handleLogSaved}
                 isOpen={isDialogOpen}
                 setIsOpen={setIsDialogOpen}
@@ -419,7 +419,7 @@ export default function QuestionsPage() {
             />
         </CardHeader>
         <CardContent className="grid gap-6">
-        {data.logs.length === 0 ? (
+        {(data.logs || []).length === 0 ? (
             <Card>
                 <CardHeader>
                     <CardTitle>Log your daily progress</CardTitle>
@@ -437,7 +437,7 @@ export default function QuestionsPage() {
                     <DialogTrigger asChild>
                          <Card className="cursor-pointer hover:bg-muted/50 transition-colors">
                             <CardHeader><CardTitle className="text-base">Total Questions Solved</CardTitle><CardDescription>Your entire question-solving history.</CardDescription></CardHeader>
-                            <CardContent><p className="text-3xl font-bold">{analytics?.totalQuestions.toLocaleString()}</p></CardContent>
+                            <CardContent><p className="text-3xl font-bold">{(analytics?.totalQuestions || 0).toLocaleString()}</p></CardContent>
                         </Card>
                     </DialogTrigger>
                      <DialogContent className="max-w-2xl">
@@ -650,7 +650,7 @@ export default function QuestionsPage() {
                                 <SelectTrigger className="w-full text-xs h-8 mb-2"><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">All Subjects</SelectItem>
-                                    {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                                    {(data.subjects || []).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         )}
@@ -659,7 +659,7 @@ export default function QuestionsPage() {
                               <Select value={accuracySubjectId} onValueChange={(val) => {setAccuracySubjectId(val); setAccuracyChapterId('all');}}>
                                 <SelectTrigger className="w-full text-xs h-8"><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                 <SelectContent>
-                                    {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                                    {(data.subjects || []).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                                 </SelectContent>
                               </Select>
                               <Select value={accuracyChapterId} onValueChange={setAccuracyChapterId} disabled={accuracySubjectId === 'all'}>
@@ -677,7 +677,7 @@ export default function QuestionsPage() {
                                     <SelectTrigger className="w-full text-xs h-8"><SelectValue placeholder="Select Category" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">All Categories</SelectItem>
-                                        {data.categories.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                                        {(data.categories || []).map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                                 <Select value={accuracyTestId} onValueChange={setAccuracyTestId} disabled={accuracyCategoryId === 'all'}>
@@ -865,7 +865,7 @@ export default function QuestionsPage() {
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">All Subjects</SelectItem>
-                                {data.subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                                {(data.subjects || []).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
 
@@ -968,3 +968,6 @@ export default function QuestionsPage() {
     
 
 
+
+
+    
