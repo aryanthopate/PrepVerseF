@@ -66,7 +66,7 @@ export default function HomePage() {
            </div>
           <div className="container text-center">
             <div className="animate-fade-in-down">
-                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.2)'}}>
+                <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.15)'}}>
                 <span className="bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
                     Conquer Your Exams
                 </span>
@@ -107,7 +107,7 @@ export default function HomePage() {
         <section id="features" className="w-full py-20 md:py-28 bg-muted/20">
           <div className="container">
             <div className="mx-auto max-w-2xl text-center mb-16">
-              <h2 className="text-3xl font-bold tracking-tighter md:text-4xl">
+              <h2 className="text-3xl font-bold tracking-tighter md:text-4xl" style={{ textShadow: '0 0 10px hsl(var(--primary) / 0.2)'}}>
                 The Future of Academic Analytics
               </h2>
               <p className="mt-4 text-muted-foreground md:text-lg">
