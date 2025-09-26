@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Calendar } from '@/components/ui/calendar';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface Goal {
   id: number;
@@ -359,12 +359,11 @@ export default function GoalPage() {
                     <CardTitle>History</CardTitle>
                     <CardDescription>Select a date to view or add goals.</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex justify-center">
                     <Calendar
                         mode="single"
                         selected={selectedDate}
                         onSelect={(date) => date && setSelectedDate(startOfDay(date))}
-                        className="p-0"
                         modifiers={{
                             hasGoals: (date) => {
                                 const dateKey = format(date, 'yyyy-MM-dd');
@@ -398,3 +397,5 @@ export default function GoalPage() {
     </DashboardLayout>
   );
 }
+
+    
