@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useTransition } from 'react';
 import { supabase } from '@/lib/supabase-client';
 import { useAuth } from '@/context/auth-context';
 import {
@@ -39,10 +39,11 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Trash, PlusCircle, Plus, Edit } from 'lucide-react';
+import { Trash, PlusCircle, Plus, Edit, Bot } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Chapter, ProgressData } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
+import { generateChapters } from '@/app/actions/generate-chapters';
 
 
 type ProgressGridProps = {
@@ -70,6 +71,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
   const [isEditChapterOpen, setEditChapterOpen] = useState(false);
   const [updatedChapterName, setUpdatedChapterName] = useState("");
+
+  const [isGenerating, startGeneratingTransition] = useTransition();
 
   useEffect(() => {
     setData(initialData);
@@ -260,6 +263,52 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     }
   };
 
+  const handleGenerateChapters = async () => {
+    if (!user || !data?.exam_setting || !data.subjects.length) {
+      toast({ variant: 'destructive', title: "Error", description: "Cannot generate chapters without exam and subject information." });
+      return;
+    }
+
+    startGeneratingTransition(async () => {
+      try {
+        const result = await generateChapters({
+          examName: data.exam_setting!.exam_name,
+          subjects: data.subjects.map(s => s.name)
+        });
+
+        const allNewChapters: { name: string; subject_id: number; user_id: string }[] = [];
+        
+        result.chaptersBySubject.forEach(subjectChapters => {
+          const subject = data.subjects.find(s => s.name === subjectChapters.subject);
+          if (subject) {
+            subjectChapters.chapters.forEach(chapterName => {
+              allNewChapters.push({
+                name: chapterName,
+                subject_id: subject.id,
+                user_id: user.id
+              });
+            });
+          }
+        });
+        
+        const { data: insertedChapters, error } = await supabase.from('chapters').insert(allNewChapters).select();
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        if (insertedChapters) {
+          onDataChange({ ...data, chapters: [...data.chapters, ...insertedChapters] });
+        }
+
+        toast({ title: "Chapters Generated!", description: "AI has populated the chapters for your subjects." });
+      } catch (error: any) {
+        console.error("Chapter generation failed:", error);
+        toast({ variant: 'destructive', title: "Generation Failed", description: error.message || "Could not generate chapters." });
+      }
+    });
+  };
+
 
   return (
     <Card>
@@ -287,8 +336,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       </CardHeader>
       <CardContent>
         {!isReadOnly && (
-          <>
-            <Card className="mb-6">
+          <div className="grid md:grid-cols-2 gap-6 mb-6">
+            <Card>
                 <CardHeader>
                   <div className="flex justify-between items-center">
                     <CardTitle className="text-lg">Customize Modules</CardTitle>
@@ -332,7 +381,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 </CardContent>
             </Card>
 
-            <Card className="mb-6">
+            <Card>
               <CardHeader>
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg">Manage Subjects</CardTitle>
@@ -361,7 +410,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 ))}
               </CardContent>
             </Card>
-          </>
+          </div>
         )}
 
         {/* Dialog for editing a chapter */}
@@ -390,41 +439,47 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
             <Table>
             <TableHeader>
                 <TableRow>
-                <TableHead className="w-[300px] font-bold sticky left-0 bg-background z-10">
+                <TableHead className="min-w-[300px] font-bold sticky left-0 bg-background z-10">
                     <div className='flex justify-between items-center'>
                         <span>Chapter ({activeSubject?.name || '...'})</span>
                         {!isReadOnly && (
-                            <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="ghost" size="icon"><Plus className="h-4 w-4" /></Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader>
-                                      <DialogTitle>Add New Chapter</DialogTitle>
-                                      <DialogDescription>Select the subject and enter the name for the new chapter.</DialogDescription>
-                                    </DialogHeader>
-                                    <div className="grid gap-4 py-4">
-                                      <div className="grid gap-2">
-                                        <Label htmlFor="subject-select">Subject</Label>
-                                        <Select onValueChange={(val) => setChapterSubjectId(Number(val))} value={chapterSubjectId ? String(chapterSubjectId) : ''}>
-                                            <SelectTrigger id="subject-select">
-                                                <SelectValue placeholder="Select a subject" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {data.subjects.map(subject => (
-                                                    <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                      </div>
-                                      <div className="grid gap-2">
-                                        <Label htmlFor="chapter-name">Chapter Name</Label>
-                                        <Input id="chapter-name" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="e.g., Kinematics"/>
-                                      </div>
-                                    </div>
-                                    <DialogFooter><Button onClick={handleAddChapter}>Add Chapter</Button></DialogFooter>
-                                </DialogContent>
-                            </Dialog>
+                            <div className="flex items-center gap-1">
+                                <Button variant="ghost" size="sm" onClick={handleGenerateChapters} disabled={isGenerating}>
+                                    <Bot className="h-4 w-4 mr-2" />
+                                    {isGenerating ? 'Generating...' : 'AI Generate'}
+                                </Button>
+                                <Dialog open={isAddChapterOpen} onOpenChange={setAddChapterOpen}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="ghost" size="sm"><Plus className="h-4 w-4 mr-2" />Add Chapter</Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                        <DialogTitle>Add New Chapter</DialogTitle>
+                                        <DialogDescription>Select the subject and enter the name for the new chapter.</DialogDescription>
+                                        </DialogHeader>
+                                        <div className="grid gap-4 py-4">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="subject-select">Subject</Label>
+                                            <Select onValueChange={(val) => setChapterSubjectId(Number(val))} value={chapterSubjectId ? String(chapterSubjectId) : ''}>
+                                                <SelectTrigger id="subject-select">
+                                                    <SelectValue placeholder="Select a subject" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {data.subjects.map(subject => (
+                                                        <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="chapter-name">Chapter Name</Label>
+                                            <Input id="chapter-name" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="e.g., Kinematics"/>
+                                        </div>
+                                        </div>
+                                        <DialogFooter><Button onClick={handleAddChapter}>Add Chapter</Button></DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
+                            </div>
                         )}
                     </div>
                 </TableHead>
@@ -471,10 +526,11 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         {activeChapters.length === 0 && (
           <div className="text-center text-muted-foreground p-8">
             <p>No chapters found for {activeSubject?.name}.</p>
-            <p>Click the '+' icon in the table header to add one.</p>
+            <p>Click 'Add Chapter' or 'AI Generate' in the table header to get started.</p>
           </div>
         )}
       </CardContent>
     </Card>
   );
 }
+
