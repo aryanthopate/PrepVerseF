@@ -131,6 +131,7 @@ export function AddTestDialog({
     setTotalQuestions('');
     setIsScheduled(false);
     setIsUpdatingScheduled(false);
+    setIsLoading(false);
   }
 
   useEffect(() => {
@@ -157,7 +158,7 @@ export function AddTestDialog({
               setTotalQuestions(String(correct + incorrect + unattempted));
               setIsScheduled(false); 
           } else {
-            setIsScheduled(false);
+            setIsScheduled(true);
           }
 
           setStep(2);
@@ -222,104 +223,111 @@ export function AddTestDialog({
 
     setIsLoading(true);
 
-    if (existingTest) {
-      // Logic for UPDATING an existing test
-      const numCorrect = parseInt(correctQuestions, 10);
-      const numIncorrect = parseInt(incorrectQuestions, 10);
-      const numUnattempted = parseInt(unattemptedQuestions, 10);
-      
-      if (isUpdatingScheduled && (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted))) {
-        toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields to complete the test.' });
-        setIsLoading(false);
-        return;
-      }
-      
-      const { error } = await supabase.rpc('update_test_result', {
-        p_test_id: existingTest.id,
-        p_name: testName,
-        p_category_id: categoryId ? Number(categoryId) : null,
-        p_test_date: testDate.toISOString(),
-        p_total_marks: finalTotalMarks,
-        p_marks_for_correct: finalMarksCorrect,
-        p_negative_marks: finalNegativeMarks,
-        p_correct_questions: numCorrect,
-        p_incorrect_questions: numIncorrect,
-        p_unattempted_questions: numUnattempted
-      });
+    try {
+      if (existingTest) {
+        // Logic for UPDATING an existing test
+        const numCorrect = parseInt(correctQuestions, 10);
+        const numIncorrect = parseInt(incorrectQuestions, 10);
+        const numUnattempted = parseInt(unattemptedQuestions, 10);
+        
+        let isCompletingScheduledTest = existingTest.status === 'scheduled' && !isScheduled;
 
-      if (error) {
-        console.error("Update error:", error);
-        toast({ variant: 'destructive', title: 'Error', description: `Could not update the test. ${error.message}` });
+        if (isCompletingScheduledTest && (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted))) {
+          toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields to complete the test.' });
+          setIsLoading(false);
+          return;
+        }
+        
+        const { error } = await supabase.rpc('update_test_result', {
+          p_test_id: existingTest.id,
+          p_name: testName,
+          p_category_id: categoryId ? Number(categoryId) : null,
+          p_test_date: testDate.toISOString(),
+          p_total_marks: finalTotalMarks,
+          p_marks_for_correct: finalMarksCorrect,
+          p_negative_marks: finalNegativeMarks,
+          p_correct_questions: isCompletingScheduledTest ? numCorrect : existingTest.correct_questions,
+          p_incorrect_questions: isCompletingScheduledTest ? numIncorrect : existingTest.incorrect_questions,
+          p_unattempted_questions: isCompletingScheduledTest ? numUnattempted : existingTest.unattempted_questions,
+          p_status: isCompletingScheduledTest ? 'completed' : existingTest.status
+        });
+
+        if (error) {
+          console.error("Update error:", error);
+          toast({ variant: 'destructive', title: 'Error', description: `Could not update the test. ${error.message}` });
+        } else {
+          toast({ title: 'Test Updated' });
+          onTestSaved();
+          handleOpenChange(false);
+        }
+
       } else {
-        toast({ title: 'Test Updated' });
-        onTestSaved();
-        handleOpenChange(false);
+        // Logic for CREATING a new test
+        let newTestData: Omit<TestResult, 'id' | 'user_id' | 'category'>;
+
+        if (isScheduled) {
+            newTestData = {
+                name: testName,
+                category_id: categoryId ? Number(categoryId) : null,
+                test_date: testDate.toISOString(),
+                test_type: testType,
+                subjects: selectedSubjects,
+                chapters: selectedChapters,
+                total_marks: finalTotalMarks,
+                marks_for_correct: finalMarksCorrect,
+                negative_marks: finalNegativeMarks,
+                correct_questions: 0, 
+                incorrect_questions: 0,
+                unattempted_questions: 0,
+                total_marks_obtained: 0,
+                status: 'scheduled',
+            };
+        } else {
+            const numCorrect = parseInt(correctQuestions, 10);
+            const numIncorrect = parseInt(incorrectQuestions, 10);
+            const numUnattempted = parseInt(unattemptedQuestions, 10);
+            
+            if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
+                toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
+                setIsLoading(false);
+                return;
+            }
+            const totalObtained = parseFloat(calculatedTotalScore);
+
+            newTestData = {
+                name: testName,
+                category_id: categoryId ? Number(categoryId) : null,
+                test_date: testDate.toISOString(),
+                test_type: testType,
+                subjects: selectedSubjects,
+                chapters: selectedChapters,
+                total_marks: finalTotalMarks,
+                marks_for_correct: finalMarksCorrect,
+                negative_marks: finalNegativeMarks,
+                correct_questions: numCorrect,
+                incorrect_questions: numIncorrect,
+                unattempted_questions: numUnattempted,
+                total_marks_obtained: totalObtained,
+                status: 'completed'
+            };
+        }
+
+        const { error } = await supabase.from('test_results').insert({ ...newTestData, user_id: user.id });
+        
+        if (error) {
+          console.error("Save error:", error);
+          toast({ variant: 'destructive', title: 'Error', description: `Could not save the test. ${error.message}` });
+        } else {
+          toast({ title: 'Test Saved' });
+          onTestSaved();
+          handleOpenChange(false);
+        }
       }
-
-    } else {
-      // Logic for CREATING a new test
-      let newTestData: Omit<TestResult, 'id' | 'user_id' | 'category'>;
-
-      if (isScheduled) {
-          newTestData = {
-              name: testName,
-              category_id: categoryId ? Number(categoryId) : null,
-              test_date: testDate.toISOString(),
-              test_type: testType,
-              subjects: selectedSubjects,
-              chapters: selectedChapters,
-              total_marks: finalTotalMarks,
-              marks_for_correct: finalMarksCorrect,
-              negative_marks: finalNegativeMarks,
-              correct_questions: 0, 
-              incorrect_questions: 0,
-              unattempted_questions: 0,
-              total_marks_obtained: 0,
-              status: 'scheduled',
-          };
-      } else {
-          const numCorrect = parseInt(correctQuestions, 10);
-          const numIncorrect = parseInt(incorrectQuestions, 10);
-          const numUnattempted = parseInt(unattemptedQuestions, 10);
-          
-          if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
-              toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
-              setIsLoading(false);
-              return;
-          }
-          const totalObtained = parseFloat(calculatedTotalScore);
-
-          newTestData = {
-              name: testName,
-              category_id: categoryId ? Number(categoryId) : null,
-              test_date: testDate.toISOString(),
-              test_type: testType,
-              subjects: selectedSubjects,
-              chapters: selectedChapters,
-              total_marks: finalTotalMarks,
-              marks_for_correct: finalMarksCorrect,
-              negative_marks: finalNegativeMarks,
-              correct_questions: numCorrect,
-              incorrect_questions: numIncorrect,
-              unattempted_questions: numUnattempted,
-              total_marks_obtained: totalObtained,
-              status: 'completed'
-          };
-      }
-
-      const { error } = await supabase.from('test_results').insert({ ...newTestData, user_id: user.id });
-      
-      if (error) {
-        console.error("Save error:", error);
-        toast({ variant: 'destructive', title: 'Error', description: `Could not save the test. ${error.message}` });
-      } else {
-        toast({ title: 'Test Saved' });
-        onTestSaved();
-        handleOpenChange(false);
-      }
+    } catch(e) {
+      toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
+    } finally {
+      setIsLoading(false);
     }
-    
-    setIsLoading(false);
   };
   
   const availableChapters = useMemo(() => {
@@ -353,6 +361,7 @@ export function AddTestDialog({
       case 2: // Enter Details
         const showSubjectSelector = testType === 'subject_wise' || testType === 'chapter_wise';
         const showChapterSelector = testType === 'chapter_wise';
+        const isEditingCompletedTest = existingTest && existingTest.status === 'completed';
 
         return (
             <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
@@ -410,9 +419,9 @@ export function AddTestDialog({
                     </div>
                 )}
 
-                {!isUpdatingScheduled && <div className="flex items-center space-x-2 pt-2">
-                    <Switch id="schedule-mode" checked={isScheduled} onCheckedChange={setIsScheduled} disabled={!!existingTest}/>
-                    <Label htmlFor="schedule-mode">Just schedule, add marks later</Label>
+                {!isEditingCompletedTest && <div className="flex items-center space-x-2 pt-2">
+                    <Switch id="schedule-mode" checked={isScheduled} onCheckedChange={setIsScheduled} disabled={!!existingTest && existingTest.status === 'completed'}/>
+                    <Label htmlFor="schedule-mode">{existingTest ? "Keep as Scheduled" : "Just schedule, add marks later"}</Label>
                 </div>}
 
                 <Card className='bg-muted/50'>
@@ -469,7 +478,7 @@ export function AddTestDialog({
   };
 
   const getDialogTitle = () => {
-    if (existingTest) return isUpdatingScheduled ? 'Enter Marks for Scheduled Test' : 'Edit Test Result';
+    if (existingTest) return existingTest.status === 'scheduled' ? 'Enter Marks for Scheduled Test' : 'Edit Test Result';
     if (step === 1) return "Log a New Test Result";
     return `Log ${testType?.replace(/_/g, ' ')} Test`;
   }
@@ -601,5 +610,3 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
     </Popover>
   );
 }
-
-    

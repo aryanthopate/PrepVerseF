@@ -67,33 +67,39 @@ export function LogQuestionsDialog({
   const [incorrect, setIncorrect] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const resetForm = () => {
+    setStep(1);
+    setSelectedSubjectId('');
+    setSelectedChapterId('');
+    setTotal('');
+    setCorrect('');
+    setIncorrect('');
+    setIsLoading(false);
+  };
+  
   useEffect(() => {
-    if (existingLog) {
-        const chapter = chapters.find(c => c.id === existingLog.chapter_id);
-        if (chapter) {
-            setSelectedSubjectId(String(chapter.subject_id));
-            setSelectedChapterId(String(existingLog.chapter_id));
-        }
-        setTotal(String(existingLog.total_questions));
-        setCorrect(String(existingLog.correct_questions));
-        setIncorrect(String(existingLog.incorrect_questions));
-        setStep(2);
-    } else {
-        // Reset form when opening for a new log
-        setStep(1);
-        setSelectedSubjectId('');
-        setSelectedChapterId('');
-        setTotal('');
-        setCorrect('');
-        setIncorrect('');
+    if (isOpen) {
+      if (existingLog) {
+          const chapter = chapters.find(c => c.id === existingLog.chapter_id);
+          if (chapter) {
+              setSelectedSubjectId(String(chapter.subject_id));
+              setSelectedChapterId(String(existingLog.chapter_id));
+          }
+          setTotal(String(existingLog.total_questions));
+          setCorrect(String(existingLog.correct_questions));
+          setIncorrect(String(existingLog.incorrect_questions));
+          setStep(2);
+      } else {
+          resetForm();
+      }
     }
   }, [existingLog, chapters, isOpen]);
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
-      // Reset state when dialog is closed
       setIsOpen(false);
       setEditingLog(null);
+      resetForm();
     } else {
       setIsOpen(true);
     }
@@ -153,27 +159,32 @@ export function LogQuestionsDialog({
 
     setIsLoading(true);
 
-    const logData = {
-        user_id: user.id,
-        chapter_id: Number(selectedChapterId),
-        total_questions: numTotal,
-        correct_questions: numCorrect,
-        incorrect_questions: numIncorrect
-    };
+    try {
+      const logData = {
+          user_id: user.id,
+          chapter_id: Number(selectedChapterId),
+          total_questions: numTotal,
+          correct_questions: numCorrect,
+          incorrect_questions: numIncorrect
+      };
 
-    const { error } = existingLog
-      ? await supabase.from('question_logs').update(logData).eq('id', existingLog.id)
-      : await supabase.from('question_logs').insert(logData);
+      const { error } = existingLog
+        ? await supabase.from('question_logs').update(logData).eq('id', existingLog.id)
+        : await supabase.from('question_logs').insert(logData);
 
-    if (error) {
-      console.error("Save error:", error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not save the log.' });
-    } else {
-      toast({ title: existingLog ? 'Log Updated' : 'Log Saved', description: 'Your progress has been recorded.' });
-      onLogSaved();
-      setIsOpen(false);
+      if (error) {
+        console.error("Save error:", error);
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not save the log.' });
+      } else {
+        toast({ title: existingLog ? 'Log Updated' : 'Log Saved', description: 'Your progress has been recorded.' });
+        onLogSaved();
+        handleOpenChange(false);
+      }
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
+    } finally {
+        setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   return (

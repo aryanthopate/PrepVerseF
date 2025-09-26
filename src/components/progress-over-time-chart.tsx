@@ -3,13 +3,6 @@
 
 import React from 'react';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   ResponsiveContainer,
   LineChart,
   Line,
@@ -130,5 +123,3 @@ export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
     </div>
   );
 }
-
-    

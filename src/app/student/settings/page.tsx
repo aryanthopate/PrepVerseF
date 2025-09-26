@@ -115,6 +115,7 @@ export default function SettingsPage() {
         if (!user) return;
         
         startResetKeyTransition(async () => {
+          try {
             const { error } = await supabase.rpc('reset_student_key', { p_user_id: user.id });
 
             if (error) {
@@ -123,6 +124,9 @@ export default function SettingsPage() {
                 toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
                 router.refresh(); 
             }
+          } catch (error) {
+              toast({ variant: 'destructive', title: "Error", description: "An unexpected error occurred." });
+          }
         });
     };
 
@@ -272,5 +276,3 @@ export default function SettingsPage() {
         </DashboardLayout>
     );
 }
-
-    
