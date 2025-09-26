@@ -228,8 +228,8 @@ export function AddTestDialog({
       const numIncorrect = parseInt(incorrectQuestions, 10);
       const numUnattempted = parseInt(unattemptedQuestions, 10);
       
-      if (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted)) {
-        toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields.' });
+      if (isUpdatingScheduled && (isNaN(numCorrect) || isNaN(numIncorrect) || isNaN(numUnattempted))) {
+        toast({ variant: 'destructive', title: 'Invalid numbers', description: 'Please enter valid numbers for all question fields to complete the test.' });
         setIsLoading(false);
         return;
       }
