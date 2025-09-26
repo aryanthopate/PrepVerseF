@@ -107,6 +107,24 @@ export default function StudentDashboard() {
     )
   }
 
+  const upcomingTestsContent = (
+    <div className="space-y-4">
+      {data.upcoming_tests.map(test => (
+        <div key={test.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <CalendarCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-semibold">{test.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {format(new Date(test.test_date), 'EEE, MMM dd')} ({formatDistanceToNow(new Date(test.test_date), { addSuffix: true })})
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <DashboardLayout userRole="student">
       <div className="grid gap-6">
@@ -256,23 +274,13 @@ export default function StudentDashboard() {
                 </CardHeader>
                 <CardContent>
                     {data.upcoming_tests.length > 0 ? (
-                        <ScrollArea className="h-[200px] pr-4">
-                            <div className="space-y-4">
-                                {data.upcoming_tests.map(test => (
-                                    <div key={test.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">
-                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                            <CalendarCheck className="h-5 w-5" />
-                                        </div>
-                                        <div>
-                                            <p className="font-semibold">{test.name}</p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {format(new Date(test.test_date), 'EEE, MMM dd')} ({formatDistanceToNow(new Date(test.test_date), { addSuffix: true })})
-                                            </p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </ScrollArea>
+                        data.upcoming_tests.length > 3 ? (
+                          <ScrollArea className="h-[230px] pr-4">
+                              {upcomingTestsContent}
+                          </ScrollArea>
+                        ) : (
+                          upcomingTestsContent
+                        )
                     ) : (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No upcoming tests scheduled.</p>
