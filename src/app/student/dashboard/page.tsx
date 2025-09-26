@@ -66,45 +66,23 @@ export default function StudentDashboard() {
     if (!user) return;
     setLoading(true);
     
-    const [overviewRes, analysisRes, questionsLogRes] = await Promise.all([
+    const [overviewRes, analysisRes] = await Promise.all([
       supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
       supabase.rpc('get_progress_analysis_data', { p_user_id: user.id }),
-      supabase
-        .from('question_logs')
-        .select('total_questions, created_at')
-        .eq('user_id', user.id)
-        .gte('created_at', startOfDay(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000)).toISOString())
-        .lte('created_at', endOfDay(new Date()).toISOString())
     ]);
 
     const { data: dashboardData, error: overviewError } = overviewRes;
     const { data: progressAnalysisData, error: analysisError } = analysisRes;
-    const { data: questionsLogData, error: questionsLogError } = questionsLogRes;
 
-    if (overviewError || analysisError || questionsLogError) {
-      console.error("Error fetching dashboard data:", overviewError || analysisError || questionsLogError);
+    if (overviewError || analysisError) {
+      console.error("Error fetching dashboard data:", overviewError || analysisError);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
       setLoading(false);
       return;
     }
 
-    // Manually process question logs to create 7-day chart data
-    const dateRange = eachDayOfInterval({
-        start: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
-        end: new Date()
-    });
-
-    const questions_last_7_days = dateRange.map(date => {
-        const dateString = format(date, 'MMM d');
-        const logsForDay = (questionsLogData || []).filter(log => format(new Date(log.created_at), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
-        const count = logsForDay.reduce((sum, log) => sum + log.total_questions, 0);
-        return { date: dateString, count };
-    });
-
-    const finalDashboardData = { ...dashboardData, questions_last_7_days };
-
-    setData(finalDashboardData);
-    setTodayGoals(finalDashboardData.today_goals || []);
+    setData(dashboardData);
+    setTodayGoals(dashboardData.today_goals || []);
     setAnalysisData(progressAnalysisData);
     setLoading(false);
   }
@@ -374,3 +352,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
