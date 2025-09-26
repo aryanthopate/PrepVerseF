@@ -133,7 +133,7 @@ export default function StudentDashboard() {
   const completedGoalsCount = todayGoals.filter(g => g.is_completed).length;
   const totalGoalsCount = todayGoals.length;
   const goalData = [{ name: 'Completed', value: completedGoalsCount }, { name: 'Remaining', value: totalGoalsCount - completedGoalsCount }];
-  const GOAL_COLORS = ['hsl(var(--primary))', 'hsl(var(--muted))'];
+  const GOAL_COLORS = ['hsl(142.1 76.2% 42.2%)', 'hsl(var(--muted))'];
 
   const questionAccuracyData = data ? [
       { name: 'Correct', value: data.total_correct_questions },

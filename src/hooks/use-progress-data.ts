@@ -57,6 +57,8 @@ export function useProgressData(userId: string | undefined) {
     const fetchData = useCallback(async () => {
         if (!userId) {
             // Don't set loading to false here, wait for userId
+            // but if data is already loaded, don't show loader again
+            if (!data) setLoading(true);
             return;
         }
 
@@ -83,16 +85,12 @@ export function useProgressData(userId: string | undefined) {
         } finally {
             setLoading(false);
         }
-    }, [userId]);
+    }, [userId, data]);
 
     useEffect(() => {
-        if (userId) {
-            fetchData();
-        } else {
-            // If there's no userId yet, we are in a loading state until we get one.
-            setLoading(true);
-        }
-    }, [userId, fetchData]);
+        fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userId]);
 
     const handleSetData = (newData: ProgressData) => {
         setData(newData);

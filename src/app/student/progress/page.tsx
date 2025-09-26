@@ -9,13 +9,14 @@ import { useEffect } from "react";
 
 export default function ProgressPage() {
   const { user } = useAuth();
-  const { data, loading, error, setData, refetch } = useProgressData(user?.id);
+  const { data, loading, error, refetch, setData } = useProgressData(user?.id);
 
   useEffect(() => {
     if (user?.id) {
       refetch();
     }
-  }, [user?.id, refetch]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   if (loading) {
     return (
