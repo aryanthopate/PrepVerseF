@@ -298,13 +298,13 @@ export default function TestsPage() {
           </CardHeader>
         </Card>
 
-        {scheduledTests.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Scheduled Tests</CardTitle>
-              <CardDescription>These are your upcoming tests. Click a test to enter marks after you take it.</CardDescription>
-            </CardHeader>
-            <CardContent>
+        <Card>
+          <CardHeader>
+            <CardTitle>Scheduled Tests</CardTitle>
+            <CardDescription>These are your upcoming tests. Click a test to enter marks after you take it.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {scheduledTests.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {scheduledTests.map(test => (
                   <Card key={test.id} className="hover:bg-muted/50 transition-colors flex flex-col">
@@ -339,9 +339,11 @@ export default function TestsPage() {
                   </Card>
                 ))}
               </div>
-            </CardContent>
-          </Card>
-        )}
+            ) : (
+              <p className="text-sm text-muted-foreground">No upcoming tests scheduled.</p>
+            )}
+          </CardContent>
+        </Card>
 
         {completedTests.length === 0 && scheduledTests.length === 0 && (
           <Card>
@@ -840,4 +842,5 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
     
 
     
+
 
