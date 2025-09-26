@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Calendar } from '@/components/ui/calendar';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 
 interface Goal {
   id: number;
@@ -174,6 +174,7 @@ export default function GoalPage() {
         };
 
         return (
+          <TooltipProvider>
             <div className="flex flex-wrap gap-1.5">
                 {days.map(day => {
                     const dateKey = format(day, 'yyyy-MM-dd');
@@ -209,6 +210,7 @@ export default function GoalPage() {
                     );
                 })}
             </div>
+          </TooltipProvider>
         );
     }
 
@@ -244,7 +246,9 @@ export default function GoalPage() {
                                 Set, track, and accomplish your daily targets.
                             </CardDescription>
                         </div>
-                        <Button onClick={() => setSelectedDate(startOfDay(new Date()))}>Jump to Today</Button>
+                        {!isEqual(selectedDate, startOfDay(new Date())) && (
+                          <Button onClick={() => setSelectedDate(startOfDay(new Date()))}>Jump to Today</Button>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -394,7 +398,3 @@ export default function GoalPage() {
     </DashboardLayout>
   );
 }
-
-    
-
-    
