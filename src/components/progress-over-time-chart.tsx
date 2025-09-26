@@ -42,7 +42,6 @@ const COLORS = [
 ];
 
 const tickFormatter = (tick: string, index: number) => {
-    // Show a tick for every 2nd date to prevent clutter
     if (index % 2 !== 0) return '';
     return format(new Date(tick), 'MMM dd');
 }
@@ -51,14 +50,14 @@ const tickFormatter = (tick: string, index: number) => {
 export function ProgressOverTimeChart({ data }: ProgressOverTimeChartProps) {
 
   const processedData = (data?.chartData || []).map(item => ({
-      date: item.date, // Keep original date for sorting/tooltips
+      date: item.date,
       ...item.subjects
   }));
   
   if (!data || processedData.length === 0) {
     return (
         <div className="h-[350px] flex items-center justify-center text-muted-foreground">
-            <p>Not enough data to display the progress chart yet.</p>
+            <p>Not enough data to display the progress chart for this month.</p>
         </div>
     );
   }
