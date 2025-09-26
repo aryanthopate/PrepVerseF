@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
@@ -55,7 +56,7 @@ export function useProgressData(userId: string | undefined) {
 
     const fetchData = useCallback(async () => {
         if (!userId) {
-            setLoading(false);
+            // Don't set loading to false here, wait for userId
             return;
         }
 
@@ -69,7 +70,6 @@ export function useProgressData(userId: string | undefined) {
                 throw rpcError;
             }
             
-            // The RPC function returns an object where exam_setting can be null if not found
             if (progressData) {
               setData(progressData as ProgressData);
             } else {
@@ -86,8 +86,13 @@ export function useProgressData(userId: string | undefined) {
     }, [userId]);
 
     useEffect(() => {
-        fetchData();
-    }, [fetchData]);
+        if (userId) {
+            fetchData();
+        } else {
+            // If there's no userId yet, we are in a loading state until we get one.
+            setLoading(true);
+        }
+    }, [userId, fetchData]);
 
     const handleSetData = (newData: ProgressData) => {
         setData(newData);

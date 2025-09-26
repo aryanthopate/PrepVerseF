@@ -1,13 +1,21 @@
+
 "use client";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { ProgressGrid } from "@/components/progress-grid";
 import { useAuth } from "@/context/auth-context";
 import { useProgressData } from "@/hooks/use-progress-data";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useEffect } from "react";
 
 export default function ProgressPage() {
   const { user } = useAuth();
-  const { data, loading, error, setData } = useProgressData(user?.id);
+  const { data, loading, error, setData, refetch } = useProgressData(user?.id);
+
+  useEffect(() => {
+    if (user?.id) {
+      refetch();
+    }
+  }, [user?.id, refetch]);
 
   if (loading) {
     return (

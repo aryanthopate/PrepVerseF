@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabase-client';
 import { useAuth } from '@/context/auth-context';
 import { DashboardLayout } from "@/components/dashboard-layout";
@@ -79,7 +79,7 @@ export default function QuestionsPage() {
   const [accuracyCategoryId, setAccuracyCategoryId] = useState<string>('all');
   const [accuracyTestId, setAccuracyTestId] = useState<string>('all');
   
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     const { data, error } = await supabase.rpc('get_question_analytics_data', { p_user_id: user.id });
@@ -90,14 +90,13 @@ export default function QuestionsPage() {
       setData(data);
     }
     setLoading(false);
-  };
+  }, [user, toast]);
 
   useEffect(() => {
     if (user) {
       fetchData();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user, fetchData]);
 
   const handleLogSaved = () => {
     fetchData();
