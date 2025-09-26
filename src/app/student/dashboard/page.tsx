@@ -30,7 +30,7 @@ import {
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatDistanceToNow, isToday } from 'date-fns';
-import { ProgressAnalysis, type ProgressAnalysisData } from '@/components/progress-analysis';
+import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -58,7 +58,7 @@ export default function StudentDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
-  const [analysisData, setAnalysisData] = useState<ProgressAnalysisData | null>(null);
+  const [progressChartData, setProgressChartData] = useState<ProgressOverTimeData | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
@@ -67,30 +67,33 @@ export default function StudentDashboard() {
     if (!user) return;
     setLoading(true);
     
-    // Fetch dashboard overview
-    const { data: dashboardData, error: overviewError } = await supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id });
+    // Fetch dashboard overview and progress chart data in parallel
+    const [overviewRes, progressRes] = await Promise.all([
+      supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
+      supabase.rpc('get_progress_over_time_data', { p_user_id: user.id })
+    ]);
     
+    const { data: dashboardData, error: overviewError } = overviewRes;
+    const { data: progressChartRawData, error: progressError } = progressRes;
+
     if (overviewError) {
       console.error("Error fetching dashboard overview:", overviewError);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
       setLoading(false);
       return;
     }
+
+    if (progressError) {
+        console.error("Error fetching progress chart data:", progressError);
+        setProgressChartData(null);
+    } else {
+        setProgressChartData(progressChartRawData);
+    }
     
     setData(dashboardData);
     
-    // Filter for goals created on the user's "today"
     const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
     setTodayGoals(clientTodayGoals);
-
-    // Fetch progress analysis data separately
-    const { data: progressAnalysisData, error: analysisError } = await supabase.rpc('get_progress_analysis_data', { p_user_id: user.id });
-    if (analysisError) {
-        console.error("Error fetching progress analysis:", analysisError);
-        setAnalysisData(null);
-    } else {
-        setAnalysisData(progressAnalysisData);
-    }
 
     setLoading(false);
   }
@@ -116,7 +119,7 @@ export default function StudentDashboard() {
       setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
       toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
     } else {
-       await fetchData(); // Refetch all data to ensure counts are accurate
+       await fetchData(); 
     }
   };
 
@@ -290,7 +293,7 @@ export default function StudentDashboard() {
           </Card>
         </div>
 
-        {analysisData && <ProgressAnalysis data={analysisData} />}
+        {progressChartData && <ProgressOverTimeChart data={progressChartData} />}
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
@@ -338,13 +341,9 @@ export default function StudentDashboard() {
                 </CardHeader>
                 <CardContent>
                     {data.upcoming_tests && data.upcoming_tests.length > 0 ? (
-                        data.upcoming_tests.length > 3 ? (
-                          <ScrollArea className="h-[230px] pr-4">
-                              {upcomingTestsContent}
-                          </ScrollArea>
-                        ) : (
-                          upcomingTestsContent
-                        )
+                        <ScrollArea className={cn(data.upcoming_tests.length > 3 ? "h-[230px]" : "")}>
+                            {upcomingTestsContent}
+                        </ScrollArea>
                     ) : (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No upcoming tests scheduled.</p>
@@ -360,7 +359,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    
-
-    
