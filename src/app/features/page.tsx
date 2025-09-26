@@ -110,8 +110,8 @@ export default function FeaturesPage() {
       <main className="flex-1">
         <section className="relative w-full pt-24 pb-20 md:pt-32 md:pb-28">
           <div className="absolute top-0 left-0 -z-10 h-full w-full bg-background">
-            <div className="absolute bottom-0 left-[-20%] right-auto top-auto h-[500px] w-[500px] -translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
-            <div className="absolute bottom-auto left-auto right-[-20%] top-auto h-[500px] w-[500px] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+            <div className="absolute bottom-auto right-auto top-[-20%] left-[-10%] h-[500px] w-[500px] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+            <div className="absolute bottom-[-20%] left-auto right-[-10%] top-auto h-[500px] w-[500px] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
            </div>
           <div className="container text-center animate-fade-in-down">
             <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm font-medium text-primary mb-4">Core Features</div>
@@ -137,7 +137,7 @@ export default function FeaturesPage() {
                     </Tabs>
                 </div>
             
-                <div className="flex flex-wrap justify-center gap-2 mb-12">
+                <div className="flex flex-wrap justify-center gap-4 mb-12">
                   {activeFeatureSet.map(feature => (
                     <button 
                       key={feature.id}
