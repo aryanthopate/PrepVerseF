@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase-client';
 import { useAuth } from '@/context/auth-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -23,52 +23,56 @@ export function UpcomingTestsNotice() {
     const [upcomingTests, setUpcomingTests] = useState<UpcomingTest[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
+    const fetchUpcomingTests = useCallback(async () => {
         if (!user) {
+            setUpcomingTests([]);
             setIsLoading(false);
             return;
         }
 
-        const fetchInitialData = async () => {
-            setIsLoading(true);
-            const { data, error } = await supabase
-                .from('test_results')
-                .select('id, name, test_date, status')
-                .eq('user_id', user.id)
-                .eq('status', 'scheduled')
-                .gte('test_date', startOfToday().toISOString())
-                .order('test_date', { ascending: true });
+        setIsLoading(true);
+        const { data, error } = await supabase
+            .from('test_results')
+            .select('id, name, test_date, status')
+            .eq('user_id', user.id)
+            .eq('status', 'scheduled')
+            .gte('test_date', startOfToday().toISOString())
+            .order('test_date', { ascending: true });
 
-            if (error) {
-                console.error("Error fetching upcoming tests:", error);
-            } else {
-                setUpcomingTests(data || []);
-            }
-            setIsLoading(false);
-        };
-
-        fetchInitialData();
-
-        const channel = supabase.channel(`upcoming-tests-for-${user.id}`)
-            .on<UpcomingTest>(
-                'postgres_changes',
-                {
-                    event: '*',
-                    schema: 'public',
-                    table: 'test_results',
-                    filter: `user_id=eq.${user.id}`,
-                },
-                () => {
-                    // Refetch data when a change occurs
-                    fetchInitialData();
-                }
-            )
-            .subscribe();
-
-        return () => {
-            supabase.removeChannel(channel);
-        };
+        if (error) {
+            console.error("Error fetching upcoming tests:", error);
+            setUpcomingTests([]);
+        } else {
+            setUpcomingTests(data || []);
+        }
+        setIsLoading(false);
     }, [user]);
+
+    useEffect(() => {
+        fetchUpcomingTests();
+
+        if (user) {
+            const channel = supabase.channel(`upcoming-tests-for-${user.id}`)
+                .on<UpcomingTest>(
+                    'postgres_changes',
+                    {
+                        event: '*',
+                        schema: 'public',
+                        table: 'test_results',
+                        filter: `user_id=eq.${user.id}`,
+                    },
+                    (payload) => {
+                        // Refetch all upcoming tests when any test result changes
+                        fetchUpcomingTests();
+                    }
+                )
+                .subscribe();
+
+            return () => {
+                supabase.removeChannel(channel);
+            };
+        }
+    }, [user, fetchUpcomingTests]);
 
     const testsTomorrow = upcomingTests.filter(test => isTomorrow(new Date(test.test_date)));
     const hasTestTomorrow = testsTomorrow.length > 0;
