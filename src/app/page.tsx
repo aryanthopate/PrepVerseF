@@ -84,8 +84,8 @@ export default function HomePage() {
                 </div>
             </div>
             <div className="relative mt-16 animate-fade-in-up [animation-delay:0.3s]">
-                <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent blur-md"></div>
-                 <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
+                <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent blur-md -z-10"></div>
+                 <Card className="max-w-4xl mx-auto">
                     <CardContent className="p-2">
                       <div className="w-full overflow-hidden rounded-lg bg-muted/20">
                           <Image 
