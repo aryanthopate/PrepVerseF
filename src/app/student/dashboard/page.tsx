@@ -11,7 +11,7 @@ import {
   CardTitle,
   CardFooter
 } from "@/components/ui/card";
-import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award } from "lucide-react";
+import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award, Info } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { supabase } from '@/lib/supabase-client';
@@ -22,7 +22,7 @@ import {
   Bar,
   XAxis,
   YAxis,
-  Tooltip,
+  Tooltip as RechartsTooltip,
   ResponsiveContainer,
   PieChart,
   Pie,
@@ -35,6 +35,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface Goal {
   id: number;
@@ -74,37 +75,35 @@ export default function StudentDashboard() {
     if (!user) return;
     setLoading(true);
     
-    const [overviewRes, progressRes, analysisRes] = await Promise.all([
+    const [overviewRes, progressRes, analysisRes] = await Promise.allSettled([
       supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
       supabase.rpc('get_progress_over_time_data', { p_user_id: user.id }),
       supabase.rpc('get_student_analysis_data', { p_user_id: user.id })
     ]);
     
-    const { data: dashboardData, error: overviewError } = overviewRes;
-    const { data: progressChartRawData, error: progressError } = progressRes;
-    const { data: analysisRpcData, error: analysisError } = analysisRes;
-
-    if (overviewError) {
-      console.error("Error fetching dashboard overview:", overviewError);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
-    } else {
+    if (overviewRes.status === 'fulfilled' && !overviewRes.value.error) {
+      const dashboardData = overviewRes.value.data;
       setData(dashboardData);
+      // Filter goals for today on the client side to avoid timezone issues
       const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
       setTodayGoals(clientTodayGoals);
+    } else if (overviewRes.status === 'rejected' || overviewRes.value.error) {
+      console.error("Error fetching dashboard overview:", overviewRes.status === 'rejected' ? overviewRes.reason : overviewRes.value.error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
     }
 
-    if (progressError) {
-      console.error("Error fetching progress chart data:", progressError);
-      setProgressChartData(null);
+    if (progressRes.status === 'fulfilled' && !progressRes.value.error) {
+        setProgressChartData(progressRes.value.data);
     } else {
-      setProgressChartData(progressChartRawData);
+        console.error("Error fetching progress chart data:", progressRes.status === 'rejected' ? progressRes.reason : progressRes.value.error);
+        setProgressChartData(null);
     }
-
-    if(analysisError) {
-        console.error("Error fetching analysis data:", analysisError);
+    
+    if(analysisRes.status === 'fulfilled' && !analysisRes.value.error) {
+        setAnalysisData(analysisRes.value.data);
+    } else {
+        console.error("Error fetching analysis data:", analysisRes.status === 'rejected' ? analysisRes.reason : analysisRes.value.error);
         setAnalysisData(null);
-    } else {
-        setAnalysisData(analysisRpcData);
     }
     
     setLoading(false);
@@ -255,8 +254,19 @@ export default function StudentDashboard() {
                     <CardDescription>Your current strengths and areas for improvement.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-4">
+                  <TooltipProvider>
                     <div>
-                        <h3 className="text-sm font-semibold flex items-center gap-2 text-green-500"><TrendingUp className="h-4 w-4"/>Strengths</h3>
+                        <h3 className="text-sm font-semibold flex items-center gap-2 text-green-500">
+                          <TrendingUp className="h-4 w-4"/>Strengths
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Info className="h-3 w-3 text-muted-foreground cursor-help" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>Chapters with 80% or higher accuracy.</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </h3>
                         <div className="mt-2 space-y-2">
                             {analysisData?.strengths && analysisData.strengths.length > 0 ? analysisData.strengths.map(s => (
                                 <div key={s.chapter_name} className="p-2 rounded-md bg-muted/50">
@@ -267,7 +277,17 @@ export default function StudentDashboard() {
                         </div>
                     </div>
                      <div>
-                        <h3 className="text-sm font-semibold flex items-center gap-2 text-orange-500"><TrendingDown className="h-4 w-4"/>Focus Areas</h3>
+                        <h3 className="text-sm font-semibold flex items-center gap-2 text-orange-500">
+                          <TrendingDown className="h-4 w-4"/>Focus Areas
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Info className="h-3 w-3 text-muted-foreground cursor-help" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>Chapters with less than 60% accuracy.</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </h3>
                         <div className="mt-2 space-y-2">
                              {analysisData?.weaknesses && analysisData.weaknesses.length > 0 ? analysisData.weaknesses.map(w => (
                                 <div key={w.chapter_name} className="p-2 rounded-md bg-muted/50">
@@ -277,6 +297,7 @@ export default function StudentDashboard() {
                             )) : <p className="text-xs text-muted-foreground p-2">No specific focus areas identified. Keep it up!</p>}
                         </div>
                     </div>
+                  </TooltipProvider>
                 </CardContent>
             </Card>
         </div>
@@ -295,7 +316,7 @@ export default function StudentDashboard() {
                            <defs><linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} /><stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} /></linearGradient></defs>
                             <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false}/>
                             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false}/>
-                            <Tooltip cursor={{ fill: 'hsl(var(--accent))', radius: 8 }} contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)' }}/>
+                            <RechartsTooltip cursor={{ fill: 'hsl(var(--accent))', radius: 8 }} contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: 'var(--radius)' }}/>
                             <Bar dataKey="count" fill="url(#chartGradient)" radius={[4, 4, 0, 0]} />
                         </RechartsBarChart>
                     </ResponsiveContainer>
@@ -331,3 +352,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
