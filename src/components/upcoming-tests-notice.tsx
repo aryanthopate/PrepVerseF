@@ -24,12 +24,12 @@ export function UpcomingTestsNotice() {
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        const fetchUpcomingTests = async () => {
-            if (!user) {
-                setIsLoading(false);
-                return;
-            }
+        if (!user) {
+            setIsLoading(false);
+            return;
+        }
 
+        const fetchInitialData = async () => {
             setIsLoading(true);
             const { data, error } = await supabase
                 .from('test_results')
@@ -39,7 +39,6 @@ export function UpcomingTestsNotice() {
                 .gte('test_date', startOfToday().toISOString())
                 .order('test_date', { ascending: true });
 
-
             if (error) {
                 console.error("Error fetching upcoming tests:", error);
             } else {
@@ -48,20 +47,27 @@ export function UpcomingTestsNotice() {
             setIsLoading(false);
         };
 
-        if (user) {
-            fetchUpcomingTests();
-            
-            const subscription = supabase
-              .channel('test-results-changes')
-              .on('postgres_changes', { event: '*', schema: 'public', table: 'test_results' }, 
-                () => fetchUpcomingTests()
-              )
-              .subscribe();
+        fetchInitialData();
 
-            return () => {
-              supabase.removeChannel(subscription);
-            }
-        }
+        const channel = supabase.channel(`upcoming-tests-for-${user.id}`)
+            .on<UpcomingTest>(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'test_results',
+                    filter: `user_id=eq.${user.id}`,
+                },
+                () => {
+                    // Refetch data when a change occurs
+                    fetchInitialData();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }, [user]);
 
     const testsTomorrow = upcomingTests.filter(test => isTomorrow(new Date(test.test_date)));
@@ -75,7 +81,7 @@ export function UpcomingTestsNotice() {
                     <Bell className="h-5 w-5" />
                     {hasTestTomorrow && (
                         <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-                            {testCount}
+                           {testCount}
                         </span>
                     )}
                 </Button>
@@ -90,7 +96,9 @@ export function UpcomingTestsNotice() {
                     </div>
                     <ScrollArea className="h-64">
                       <div className="grid gap-2">
-                          {upcomingTests.length > 0 ? upcomingTests.map((test) => {
+                          {isLoading ? (
+                            <p className="text-sm text-muted-foreground text-center py-4">Loading...</p>
+                          ) : upcomingTests.length > 0 ? upcomingTests.map((test) => {
                               const testDate = new Date(test.test_date);
                               const isTmr = isTomorrow(testDate);
                               const isTod = isToday(testDate);
