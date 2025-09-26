@@ -86,8 +86,10 @@ export function useProgressData(userId: string | undefined) {
     }, [userId]);
 
     useEffect(() => {
-        fetchData();
-    }, [fetchData]);
+        if (userId) {
+            fetchData();
+        }
+    }, [userId, fetchData]);
 
     const handleSetData = (newData: ProgressData) => {
         setData(newData);
