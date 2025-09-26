@@ -191,6 +191,8 @@ export default function HomePage() {
             &copy; {new Date().getFullYear()} PrepVerse. All rights reserved.
           </p>
           <div className="flex gap-4">
+             <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
+             <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contact</Link>
              <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Privacy Policy</Link>
              <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Terms of Service</Link>
           </div>
