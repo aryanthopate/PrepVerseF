@@ -59,10 +59,10 @@ export default function HomePage() {
   
   const carouselImages = [
     { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard" },
-    { src: "/img/chapproplacehold.png", alt: "Progress Grid Screenshot", hint: "features list" },
-    { src: "/img/goalsplacehold.png", alt: "Goal Setting Screenshot", hint: "goals chart" },
-    { src: "/img/quelogplacehold.png", alt: "Question Log Screenshot", hint: "progress tracking" },
-    { src: "/img/testlogplacehold.png", alt: "Test Analysis Screenshot", hint: "analytics graph" },
+    { src: "/img/features-1.png", alt: "Progress Grid Screenshot", hint: "features list" },
+    { src: "/img/features-2.png", alt: "Goal Setting Screenshot", hint: "goals chart" },
+    { src: "/img/features-3.png", alt: "Question Log Screenshot", hint: "progress tracking" },
+    { src: "/img/features-4.png", alt: "Test Analysis Screenshot", hint: "analytics graph" },
   ];
 
   const plugin = React.useRef(
@@ -111,13 +111,13 @@ export default function HomePage() {
                           <CarouselContent>
                             {carouselImages.map((image, index) => (
                               <CarouselItem key={index}>
-                                <div className="aspect-video w-full overflow-hidden rounded-lg bg-muted/20">
+                                <div className="w-full overflow-hidden rounded-lg bg-muted/20">
                                     <Image 
                                     src={image.src} 
                                     alt={image.alt} 
                                     width={1200}
                                     height={675}
-                                    className="h-full w-full object-cover"
+                                    className="h-auto w-full object-contain"
                                     data-ai-hint={image.hint}
                                     priority={index === 0}
                                     />
