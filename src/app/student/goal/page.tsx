@@ -383,52 +383,8 @@ export default function GoalPage() {
                         mode="single"
                         selected={selectedDate}
                         onSelect={(date) => date && setSelectedDate(startOfDay(date))}
-                        modifiers={{
-                            allCompleted: date => {
-                                const dateKey = format(date, 'yyyy-MM-dd');
-                                const dayData = analytics?.goalsByDay[dateKey];
-                                return dayData ? dayData.set > 0 && dayData.set === dayData.completed : false;
-                            },
-                            partialCompleted: date => {
-                                const dateKey = format(date, 'yyyy-MM-dd');
-                                const dayData = analytics?.goalsByDay[dateKey];
-                                return dayData ? dayData.completed > 0 && dayData.completed < dayData.set : false;
-                            },
-                            noneCompleted: date => {
-                                const dateKey = format(date, 'yyyy-MM-dd');
-                                const dayData = analytics?.goalsByDay[dateKey];
-                                return dayData ? dayData.completed === 0 && dayData.set > 0 : false;
-                            }
-                        }}
-                        modifiersClassNames={{
-                            allCompleted: 'all-completed',
-                            partialCompleted: 'partial-completed',
-                            noneCompleted: 'none-completed',
-                        }}
                     />
-                    <style>{`
-                        .all-completed { background-color: #22c55e !important; color: white !important; border-radius: var(--radius-sm); }
-                        .partial-completed { background-color: #f97316 !important; color: white !important; border-radius: var(--radius-sm); }
-                        .none-completed { background-color: #ef4444 !important; color: white !important; border-radius: var(--radius-sm); }
-                        .all-completed:hover, .partial-completed:hover, .none-completed:hover { opacity: 0.8; }
-                    `}</style>
                 </CardContent>
-                 <CardFooter className="flex-col items-start gap-2 text-xs">
-                     <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
-                        <div className="flex items-center gap-2">
-                            <div className="h-3 w-3 rounded-full bg-[#22c55e]"></div>
-                            <span>All Completed</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-3 w-3 rounded-full bg-[#f97316]"></div>
-                            <span>Partial</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-3 w-3 rounded-full bg-[#ef4444]"></div>
-                            <span>None Completed</span>
-                        </div>
-                    </div>
-                </CardFooter>
             </Card>
             <Card>
                 <CardHeader><CardTitle>Consistency</CardTitle><CardDescription>Goal completion status for the last 35 days.</CardDescription></CardHeader>
