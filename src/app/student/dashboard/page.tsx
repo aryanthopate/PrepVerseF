@@ -11,7 +11,7 @@ import {
   CardTitle,
   CardFooter
 } from "@/components/ui/card";
-import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award, Info } from "lucide-react";
+import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award, Info, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { supabase } from '@/lib/supabase-client';
@@ -186,26 +186,16 @@ export default function StudentDashboard() {
 
   const progressForCurrentMonth: ProgressOverTimeData | null = useMemo(() => {
     if (!data?.progress_over_time?.chartData) {
-      return null;
+      return { chartData: [], subjectNames: [] };
     }
-
-    const firstDay = startOfMonth(heatmapMonth);
-    const lastDay = endOfMonth(heatmapMonth);
 
     const monthData = data.progress_over_time.chartData.filter(item => {
         const itemDate = new Date(item.date);
         return itemDate.getUTCFullYear() === getYear(heatmapMonth) && itemDate.getUTCMonth() === getMonth(heatmapMonth);
-    });
-
-    if (monthData.length === 0) {
-      return { chartData: [], subjectNames: data.progress_over_time.subjectNames };
-    }
+    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
-    // Sort data chronologically before passing to the chart
-    const sortedMonthData = monthData.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
     return {
-        chartData: sortedMonthData,
+        chartData: monthData,
         subjectNames: data.progress_over_time.subjectNames,
     };
   }, [data?.progress_over_time, heatmapMonth]);
@@ -443,7 +433,27 @@ export default function StudentDashboard() {
             </Card>
         </div>
 
-        <ProgressOverTimeChart data={progressForCurrentMonth} />
+        <Card>
+            <CardHeader>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle>Syllabus Progress Over Time</CardTitle>
+                        <CardDescription>Progress for {format(heatmapMonth, 'MMMM yyyy')}</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => subMonths(prev, 1))}>
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => addMonths(prev, 1))}>
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <ProgressOverTimeChart data={progressForCurrentMonth} />
+            </CardContent>
+        </Card>
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
