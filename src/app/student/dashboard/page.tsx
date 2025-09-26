@@ -187,11 +187,11 @@ export default function StudentDashboard() {
               </CardHeader>
               <CardContent className="flex-1 flex flex-col items-center justify-center">
                   {totalGoalsCount > 0 ? (
-                      <div className="w-full h-full flex gap-4">
-                        <div className="h-28 w-28 relative flex-shrink-0">
+                      <div className="w-full h-full flex gap-4 items-center">
+                        <div className="h-24 w-24 relative flex-shrink-0">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
-                                    <Pie data={goalData} dataKey="value" stroke="none" innerRadius="75%" outerRadius="100%">
+                                    <Pie data={goalData} dataKey="value" stroke="none" innerRadius="70%" outerRadius="100%">
                                         {goalData.map((entry, index) => (
                                             <Cell key={`cell-${index}`} fill={GOAL_COLORS[index % GOAL_COLORS.length]} />
                                         ))}
@@ -199,11 +199,11 @@ export default function StudentDashboard() {
                                 </PieChart>
                             </ResponsiveContainer>
                              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                  <span className="text-2xl font-bold">{completedGoalsCount}</span>
+                                  <span className="text-xl font-bold">{completedGoalsCount}</span>
                                   <span className="text-xs text-muted-foreground">/{totalGoalsCount} Done</span>
                               </div>
                         </div>
-                        <ScrollArea className={cn("flex-1", todayGoals.length > 2 ? "h-28" : "")}>
+                        <ScrollArea className={cn("flex-1 h-24")}>
                           <div className="space-y-2 pr-2">
                             {todayGoals.map(goal => (
                               <div key={goal.id} className="flex items-center gap-2 text-sm p-2 rounded-md bg-muted/50">
@@ -360,5 +360,7 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
 
     
