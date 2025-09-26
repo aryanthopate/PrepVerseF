@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -448,3 +448,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
