@@ -102,7 +102,7 @@ export default function TestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, toast]);
+  }, [user]);
 
   useEffect(() => {
     if (user) {
@@ -895,5 +895,7 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
         </Dialog>
     )
 }
+
+    
 
     
