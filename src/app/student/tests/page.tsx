@@ -78,7 +78,7 @@ export default function TestsPage() {
 
   const fetchData = useCallback(async () => {
     if (!user) return;
-    // setLoading(true); // Keep loading state from initial load
+    setLoading(true);
     try {
       const { data: rpcData, error } = await supabase.rpc('get_test_analytics_data', { p_user_id: user.id });
       if (error) throw error;
@@ -895,5 +895,3 @@ function CategoryAnalysisDialog({ category, tests, isOpen, onOpenChange }: Categ
         </Dialog>
     )
 }
-
-    

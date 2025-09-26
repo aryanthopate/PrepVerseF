@@ -9,13 +9,7 @@ import { useEffect } from "react";
 
 export default function ProgressPage() {
   const { user } = useAuth();
-  const { data, loading, error, refetch, setData } = useProgressData(user?.id);
-
-  useEffect(() => {
-    if (user?.id) {
-      refetch();
-    }
-  }, [user?.id, refetch]);
+  const { data, loading, error, setData } = useProgressData(user?.id);
 
   if (loading) {
     return (
