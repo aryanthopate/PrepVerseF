@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -145,15 +146,16 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     if (!newModuleName.trim() || !user || !data) return;
     setIsSaving(true);
     const { data: newModule, error } = await supabase.from('modules').insert({ user_id: user.id, name: newModuleName.trim() }).select().single();
-    setIsSaving(false);
+    
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to add module."});
-      return;
+    } else {
+      onDataChange({ ...data, modules: [...data.modules, newModule] });
+      setNewModuleName("");
+      setAddModuleOpen(false);
+      toast({ title: "Module Added" });
     }
-    onDataChange({ ...data, modules: [...data.modules, newModule] });
-    setNewModuleName("");
-    setAddModuleOpen(false);
-    toast({ title: "Module Added" });
+    setIsSaving(false);
   };
   
   const handleDeleteModule = async (moduleId: number) => {
@@ -174,15 +176,16 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     if (!newSubjectName.trim() || !user || !data) return;
     setIsSaving(true);
     const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
-    setIsSaving(false);
+    
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Subject might already exist." });
-      return;
+    } else {
+      onDataChange({ ...data, subjects: [...data.subjects, newSubject] });
+      setNewSubjectName("");
+      setAddSubjectOpen(false);
+      toast({ title: "Subject Added" });
     }
-    onDataChange({ ...data, subjects: [...data.subjects, newSubject] });
-    setNewSubjectName("");
-    setAddSubjectOpen(false);
-    toast({ title: "Subject Added" });
+    setIsSaving(false);
   }
 
   const handleDeleteSubject = async (subjectId: number) => {
@@ -215,15 +218,16 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     }
     setIsSaving(true);
     const { data: newChapter, error } = await supabase.from('chapters').insert({ user_id: user.id, subject_id: chapterSubjectId, name: newChapterName.trim() }).select().single();
-    setIsSaving(false);
+    
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist for this subject." });
-      return;
+    } else {
+      onDataChange({ ...data, chapters: [...(data.chapters || []), newChapter] });
+      setNewChapterName("");
+      setAddChapterOpen(false);
+      toast({ title: "Chapter Added" });
     }
-    onDataChange({ ...data, chapters: [...(data.chapters || []), newChapter] });
-    setNewChapterName("");
-    setAddChapterOpen(false);
-    toast({ title: "Chapter Added" });
+    setIsSaving(false);
   }
 
   const handleDeleteChapter = async (chapterId: number) => {
@@ -256,13 +260,13 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       .update({ name: updatedChapterName.trim() })
       .eq('id', editingChapter.id);
     
-    setIsSaving(false);
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to update chapter." });
       onDataChange({ ...data, chapters: originalChapters });
     } else {
       toast({ title: "Chapter Updated" });
     }
+    setIsSaving(false);
   };
 
   return (
@@ -439,7 +443,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                                     <div className="grid gap-4 py-4">
                                     <div className="grid gap-2">
                                         <Label htmlFor="subject-select">Subject</Label>
-                                        <Select onValueChange={(val) => setChapterSubjectId(Number(val))} value={chapterSubjectId ? String(chapterSubjectId) : ''} disabled={isSaving}>
+                                        <Select onValueChange={(val) => setChapterSubjectId(Number(val))} defaultValue={chapterSubjectId ? String(chapterSubjectId) : ''} disabled={isSaving}>
                                             <SelectTrigger id="subject-select">
                                                 <SelectValue placeholder="Select a subject" />
                                             </SelectTrigger>
