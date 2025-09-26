@@ -157,8 +157,17 @@ export default function StudentDashboard() {
 
   const completedGoalsCount = todayGoals.filter(g => g.is_completed).length;
   const totalGoalsCount = todayGoals.length;
+  const goalCompletionPercent = totalGoalsCount > 0 ? (completedGoalsCount / totalGoalsCount) * 100 : 0;
   const goalData = [{ name: 'Completed', value: completedGoalsCount }, { name: 'Remaining', value: totalGoalsCount - completedGoalsCount }];
-  const GOAL_COLORS = ['hsl(142.1 76.2% 42.2%)', 'hsl(var(--muted))'];
+  
+  const getGoalColor = () => {
+      if (totalGoalsCount === 0) return 'hsl(var(--muted))';
+      if (goalCompletionPercent === 100) return 'hsl(142.1 76.2% 42.2%)'; // green
+      if (goalCompletionPercent > 0) return 'hsl(38.3 92.5% 56.1%)'; // orange
+      return 'hsl(0 84.2% 60.2%)'; // red
+  };
+
+  const GOAL_COLORS = [getGoalColor(), 'hsl(var(--muted))'];
 
   const questionAccuracyData = data ? [
       { name: 'Correct', value: data.total_correct_questions },
@@ -448,5 +457,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    
