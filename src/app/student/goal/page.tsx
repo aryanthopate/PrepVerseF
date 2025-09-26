@@ -359,31 +359,54 @@ export default function GoalPage() {
                     <CardTitle>History</CardTitle>
                     <CardDescription>Select a date to view or add goals.</CardDescription>
                 </CardHeader>
-                <CardContent className="flex justify-center">
+                <CardContent className="flex flex-col items-center justify-center">
                     <Calendar
                         mode="single"
                         selected={selectedDate}
                         onSelect={(date) => date && setSelectedDate(startOfDay(date))}
                         modifiers={{
-                            hasGoals: (date) => {
-                                const dateKey = format(date, 'yyyy-MM-dd');
-                                return !!analytics?.goalsByDay[dateKey];
-                            },
-                             completedGoals: (date) => {
+                            allCompleted: date => {
                                 const dateKey = format(date, 'yyyy-MM-dd');
                                 const dayData = analytics?.goalsByDay[dateKey];
                                 return dayData ? dayData.set > 0 && dayData.set === dayData.completed : false;
+                            },
+                            partialCompleted: date => {
+                                const dateKey = format(date, 'yyyy-MM-dd');
+                                const dayData = analytics?.goalsByDay[dateKey];
+                                return dayData ? dayData.completed > 0 && dayData.completed < dayData.set : false;
+                            },
+                            noneCompleted: date => {
+                                const dateKey = format(date, 'yyyy-MM-dd');
+                                const dayData = analytics?.goalsByDay[dateKey];
+                                return dayData ? dayData.completed === 0 && dayData.set > 0 : false;
                             }
                         }}
                         modifiersClassNames={{
-                            hasGoals: 'has-goals',
-                            completedGoals: 'completed-goals'
+                            allCompleted: 'all-completed',
+                            partialCompleted: 'partial-completed',
+                            noneCompleted: 'none-completed',
                         }}
                     />
                     <style>{`
-                        .has-goals:not(.completed-goals) { border: 1px solid hsl(var(--primary) / 0.5); border-radius: var(--radius-sm); }
-                        .completed-goals { background-color: hsl(var(--primary) / 0.2) !important; }
+                        .all-completed { background-color: #22c55e !important; color: white !important; border-radius: var(--radius-sm); }
+                        .partial-completed { background-color: #f97316 !important; color: white !important; border-radius: var(--radius-sm); }
+                        .none-completed { background-color: #ef4444 !important; color: white !important; border-radius: var(--radius-sm); }
+                        .all-completed:hover, .partial-completed:hover, .none-completed:hover { opacity: 0.8; }
                     `}</style>
+                     <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
+                        <div className="flex items-center gap-2">
+                            <div className="h-3 w-3 rounded-full bg-[#22c55e]"></div>
+                            <span>All Completed</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="h-3 w-3 rounded-full bg-[#f97316]"></div>
+                            <span>Partial</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="h-3 w-3 rounded-full bg-[#ef4444]"></div>
+                            <span>None Completed</span>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
             <Card>
@@ -397,5 +420,3 @@ export default function GoalPage() {
     </DashboardLayout>
   );
 }
-
-    
