@@ -192,7 +192,7 @@ export default function StudentDashboard() {
                             </PieChart>
                           </ResponsiveContainer>
                           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                            <span className="text-xl font-bold">{completedGoalsCount}</span>
+                            <span className="text-lg font-bold">{completedGoalsCount}</span>
                             <span className="text-xs text-muted-foreground">/{totalGoalsCount} Done</span>
                           </div>
                         </div>
@@ -244,7 +244,7 @@ export default function StudentDashboard() {
                         </PieChart>
                       </ResponsiveContainer>
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-xl font-bold">{data.total_questions_logged.toLocaleString()}</span>
+                        <span className="text-lg font-bold">{data.total_questions_logged.toLocaleString()}</span>
                         <span className="text-xs text-muted-foreground">Total</span>
                       </div>
                     </div>
@@ -397,5 +397,7 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
 
     
