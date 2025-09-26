@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -107,10 +108,16 @@ export default function FeaturesPage() {
       <MarketingHeader />
 
       <main className="flex-1">
-        <section className="w-full pt-24 pb-20 md:pt-32 md:pb-28 bg-muted/20">
+        <section className="relative w-full pt-24 pb-20 md:pt-32 md:pb-28">
+          <div className="absolute top-0 left-0 -z-10 h-full w-full bg-background">
+             <div className="absolute bottom-auto left-auto right-0 top-0 h-[500px] w-[500px] -translate-x-[30%] translate-y-[20%] rounded-full bg-primary/20 opacity-50 blur-[80px]"></div>
+           </div>
           <div className="container text-center animate-fade-in-down">
+            <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm font-medium text-primary mb-4">Core Features</div>
             <h1 className="text-4xl font-extrabold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl">
-              A Smarter Way to Learn
+              <span className="bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
+                A Smarter Way to Learn
+              </span>
             </h1>
             <p className="mx-auto mt-6 max-w-[700px] text-muted-foreground md:text-xl">
               PrepVerse is packed with powerful, AI-driven features designed to give students and parents a clear path to academic success. Explore how our tools can transform the learning journey.
