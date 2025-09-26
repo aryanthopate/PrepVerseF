@@ -65,7 +65,8 @@ export default function StudentDashboard() {
       setLoading(false);
     }
     fetchData();
-  }, [user, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const goalCompletionPercent = data && data.today_goals_set > 0 ? (data.today_goals_completed / data.today_goals_set) * 100 : 0;
   const goalData = [
@@ -108,7 +109,7 @@ export default function StudentDashboard() {
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <Card className="flex flex-col">
-              <CardHeader className="pb-2">
+              <CardHeader className="pb-2 flex-row items-center justify-between">
                   <CardTitle className="text-base font-medium flex items-center gap-2"><Target className="text-primary" />Today's Goals</CardTitle>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col items-center justify-center">
@@ -135,58 +136,58 @@ export default function StudentDashboard() {
                   )}
               </CardContent>
               <CardFooter>
-                  <Button asChild variant="outline" size="sm" className="w-full">
+                  <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
                       <Link href="/student/goal">
                           Manage Goals <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                   </Button>
               </CardFooter>
           </Card>
-           <Card className="flex flex-col">
-              <CardHeader className="pb-2">
+           <Card className="flex flex-col justify-between">
+              <CardHeader className="pb-2 flex-row items-center justify-between">
                   <CardTitle className="text-base font-medium flex items-center gap-2"><BookOpen className="text-primary" />Syllabus Progress</CardTitle>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col justify-center">
                    <div className="flex items-center justify-between mb-2">
                      <span className="text-sm text-muted-foreground">Overall Completion</span>
-                     <span className="text-lg font-bold">{data.progress_percent.toFixed(1)}%</span>
+                     <span className="text-xl md:text-2xl font-bold">{data.progress_percent.toFixed(1)}%</span>
                    </div>
                    <Progress value={data.progress_percent} />
               </CardContent>
               <CardFooter>
-                   <Button asChild variant="outline" size="sm" className="w-full">
+                   <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
                       <Link href="/student/progress">
                           View Progress Grid <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                   </Button>
               </CardFooter>
           </Card>
-          <Card className="flex flex-col">
-              <CardHeader className="pb-2">
+          <Card className="flex flex-col justify-between">
+              <CardHeader className="pb-2 flex-row items-center justify-between">
                   <CardTitle className="text-base font-medium flex items-center gap-2"><HelpCircle className="text-primary" />Questions Logged</CardTitle>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col justify-center text-center">
-                   <div className="text-4xl font-extrabold">{data.total_questions_logged.toLocaleString()}</div>
+                   <div className="text-3xl md:text-4xl font-extrabold">{data.total_questions_logged.toLocaleString()}</div>
                    <p className="text-xs text-muted-foreground">Total Questions</p>
               </CardContent>
               <CardFooter>
-                  <Button asChild variant="outline" size="sm" className="w-full">
+                  <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
                       <Link href="/student/questions">
                           View Logs <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                   </Button>
               </CardFooter>
           </Card>
-          <Card className="flex flex-col">
-              <CardHeader className="pb-2">
+          <Card className="flex flex-col justify-between">
+              <CardHeader className="pb-2 flex-row items-center justify-between">
                   <CardTitle className="text-base font-medium flex items-center gap-2"><BarChart className="text-primary" />Test Performance</CardTitle>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col justify-center text-center">
-                   <div className="text-4xl font-extrabold">{data.avg_test_score.toFixed(1)}%</div>
+                   <div className="text-3xl md:text-4xl font-extrabold">{data.avg_test_score.toFixed(1)}%</div>
                    <p className="text-xs text-muted-foreground">Average Score ({data.total_tests_completed} Tests)</p>
               </CardContent>
               <CardFooter>
-                  <Button asChild variant="outline" size="sm" className="w-full">
+                  <Button asChild variant="outline" size="sm" className="w-full whitespace-nowrap">
                       <Link href="/student/tests">
                           Analyze Tests <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
