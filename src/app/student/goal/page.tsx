@@ -7,8 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Lightbulb, Check, Trash, Plus, Edit, X, Loader2, Calendar as CalendarIcon } from 'lucide-react';
-import { format, startOfDay, isEqual, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, differenceInDays, addDays } from 'date-fns';
+import { Lightbulb, Check, Trash, Plus, Edit, X, Loader2, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { format, startOfDay, isEqual, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, differenceInDays, addDays, getDaysInMonth, getDay, addMonths, subMonths, startOfMonth } from 'date-fns';
 import { useAuth } from '@/context/auth-context';
 import { supabase } from '@/lib/supabase-client';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,6 +37,7 @@ export default function GoalPage() {
     const [data, setData] = useState<GoalAnalyticsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedDate, setSelectedDate] = useState<Date>(startOfDay(new Date()));
+    const [heatmapMonth, setHeatmapMonth] = useState(startOfMonth(new Date()));
     
     const [newGoalText, setNewGoalText] = useState("");
     const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
@@ -160,73 +161,68 @@ export default function GoalPage() {
     
     const Heatmap = () => {
         if (!analytics) return null;
+
+        const monthStart = startOfMonth(heatmapMonth);
+        const monthEnd = endOfMonth(heatmapMonth);
+        const startDate = startOfWeek(monthStart, { weekStartsOn: 1 }); // Monday
+        const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 });
     
-        const monthStart = startOfWeek(startOfDay(new Date()), { weekStartsOn: 1 });
-        const days = eachDayOfInterval({ start: monthStart, end: addDays(monthStart, 34) }); // 5 weeks
+        const days = eachDayOfInterval({ start: startDate, end: endDate });
     
         const getStatusClass = (dayData: { set: number; completed: number } | undefined) => {
-            if (!dayData || dayData.set === 0) {
-                return 'bg-muted/30'; // No goals
-            }
-            if (dayData.completed === dayData.set) {
-                return 'bg-[#22c55e]'; // All completed
-            }
-            if (dayData.completed > 0) {
-                return 'bg-[#f97316]'; // Partial
-            }
-            return 'bg-[#ef4444]'; // None completed
+            if (!dayData || dayData.set === 0) return 'bg-muted/30';
+            if (dayData.completed === dayData.set) return 'bg-[#22c55e]';
+            if (dayData.completed > 0) return 'bg-[#f97316]';
+            return 'bg-[#ef4444]';
         };
+
+        const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     
         return (
           <TooltipProvider>
             <div className="flex flex-col items-center">
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-7 gap-1.5 mb-2">
+                    {weekDays.map(day => (
+                        <div key={day} className="text-xs text-muted-foreground text-center font-medium w-5 h-5">{day}</div>
+                    ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1.5">
                     {days.map(day => {
                         const dateKey = format(day, 'yyyy-MM-dd');
                         const dayData = analytics.goalsByDay[dateKey];
                         const statusClass = getStatusClass(dayData);
                         
+                        const isCurrentMonth = day.getMonth() === heatmapMonth.getMonth();
+
                         return (
-                            <Tooltip key={dateKey}>
+                            <Tooltip key={dateKey} delayDuration={100}>
                                <TooltipTrigger asChild>
                                  <button
                                     onClick={() => setSelectedDate(day)}
                                     className={cn(
-                                        "h-5 w-5 rounded-sm text-white",
-                                        statusClass,
+                                        "h-5 w-5 rounded-sm",
+                                        isCurrentMonth ? statusClass : "bg-transparent",
                                         isEqual(day, selectedDate) && "ring-2 ring-primary ring-offset-2 ring-offset-background"
                                     )}
                                  />
                                </TooltipTrigger>
                                <TooltipContent>
                                  <p>{format(day, 'PPP')}</p>
-                                 {dayData ? (
+                                 {isCurrentMonth && dayData ? (
                                      <p>{dayData.completed} of {dayData.set} goals completed</p>
-                                 ) : (
+                                 ) : isCurrentMonth ? (
                                      <p>No goals set</p>
-                                 )}
+                                 ) : null}
                                </TooltipContent>
                             </Tooltip>
                         );
                     })}
                 </div>
                  <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
-                    <div className="flex items-center gap-2">
-                        <div className="h-3 w-3 rounded-full bg-[#22c55e]"></div>
-                        <span>All Done</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <div className="h-3 w-3 rounded-full bg-[#f97316]"></div>
-                        <span>Partial</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <div className="h-3 w-3 rounded-full bg-[#ef4444]"></div>
-                        <span>None</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <div className="h-3 w-3 rounded-full bg-muted/50"></div>
-                        <span>No Goals</span>
-                    </div>
+                    <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-sm bg-[#22c55e]"></div><span>All Done</span></div>
+                    <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-sm bg-[#f97316]"></div><span>Partial</span></div>
+                    <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-sm bg-[#ef4444]"></div><span>None</span></div>
+                    <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-sm bg-muted/50"></div><span>No Goals</span></div>
                 </div>
             </div>
           </TooltipProvider>
@@ -379,7 +375,7 @@ export default function GoalPage() {
                     <CardDescription>Select a date to view or add goals.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex justify-center">
-                    <Calendar
+                   <Calendar
                         mode="single"
                         selected={selectedDate}
                         onSelect={(date) => date && setSelectedDate(startOfDay(date))}
@@ -387,7 +383,22 @@ export default function GoalPage() {
                 </CardContent>
             </Card>
             <Card>
-                <CardHeader><CardTitle>Consistency</CardTitle><CardDescription>Goal completion status for the last 35 days.</CardDescription></CardHeader>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>Consistency</CardTitle>
+                            <CardDescription>{format(heatmapMonth, 'MMMM yyyy')}</CardDescription>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => subMonths(prev, 1))}>
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                             <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => addMonths(prev, 1))}>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
+                </CardHeader>
                 <CardContent>
                     <Heatmap />
                 </CardContent>
