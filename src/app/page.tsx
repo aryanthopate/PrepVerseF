@@ -59,10 +59,10 @@ export default function HomePage() {
   
   const carouselImages = [
     { src: "/img/dashplacehold.png", alt: "Dashboard View", hint: "app dashboard", width: 1200, height: 792 },
-    { src: "/img/features-1.png", alt: "Features Page Screenshot", hint: "features list", width: 1200, height: 792 },
-    { src: "/img/features-2.png", alt: "Goal Setting Screenshot", hint: "goals chart", width: 1200, height: 792 },
-    { src: "/img/features-3.png", alt: "Progress Grid Screenshot", hint: "progress tracking", width: 1200, height: 792 },
-    { src: "/img/features-4.png", alt: "Test Analysis Screenshot", hint: "analytics graph", width: 1200, height: 792 },
+    { src: "/img/chapproplacehold.png", alt: "Progress Grid Screenshot", hint: "features list", width: 1200, height: 792 },
+    { src: "/img/goalsplacehold.png", alt: "Goal Setting Screenshot", hint: "goals chart", width: 1200, height: 792 },
+    { src: "/img/quelogplacehold.png", alt: "Question Log Screenshot", hint: "progress tracking", width: 1200, height: 792 },
+    { src: "/img/testlogplacehold.png", alt: "Test Analysis Screenshot", hint: "analytics graph", width: 1200, height: 792 },
   ];
 
   const plugin = React.useRef(
@@ -102,6 +102,7 @@ export default function HomePage() {
                  <Card className="max-w-4xl mx-auto shadow-2xl shadow-primary/10">
                     <CardContent className="p-2">
                         <Carousel 
+                          opts={{ loop: true }}
                           plugins={[plugin.current]}
                           className="w-full"
                           onMouseEnter={plugin.current.stop}
@@ -115,7 +116,7 @@ export default function HomePage() {
                                   alt={image.alt} 
                                   width={image.width}
                                   height={image.height}
-                                  className="rounded-lg w-full aspect-video object-cover" 
+                                  className="rounded-lg w-full h-auto"
                                   data-ai-hint={image.hint}
                                   priority={index === 0}
                                 />
