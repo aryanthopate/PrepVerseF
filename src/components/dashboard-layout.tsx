@@ -65,6 +65,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
     {
       group: "MAIN",
       items: [
+        { href: "/", icon: Rocket, label: "Homepage" },
         { href: "/parent/dashboard", icon: Home, label: "Dashboard" },
         { href: "/parent/students", icon: Users, label: "Students" },
       ],
@@ -81,7 +82,10 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
   const studentNav = [
     {
       group: "MAIN",
-      items: [{ href: "/student/dashboard", icon: Home, label: "Dashboard" }],
+      items: [
+        { href: "/", icon: Rocket, label: "Homepage" },
+        { href: "/student/dashboard", icon: Home, label: "Dashboard" }
+      ],
     },
     {
       group: "ANALYTICS",
@@ -106,7 +110,8 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
 
   const getPageTitle = () => {
     const allItems = navItems.flatMap(group => group.items);
-    const activeItem = allItems.find(item => pathname.startsWith(item.href));
+    const activeItem = allItems.find(item => pathname.startsWith(item.href) && item.href !== '/');
+    if (pathname === '/') return 'Homepage';
     return activeItem ? activeItem.label : "Dashboard";
   };
   
