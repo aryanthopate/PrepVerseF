@@ -93,10 +93,8 @@ export default function QuestionsPage() {
   }, [user, toast]);
 
   useEffect(() => {
-    if (user) {
-      fetchData();
-    }
-  }, [user, fetchData]);
+    fetchData();
+  }, [fetchData]);
 
   const handleLogSaved = () => {
     fetchData();

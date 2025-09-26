@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -236,7 +237,7 @@ export function LogQuestionsDialog({
           <div className='flex justify-end gap-2'>
             <DialogClose asChild><Button variant="outline" disabled={isLoading}>Cancel</Button></DialogClose>
             {step === 1 ? (
-              <Button onClick={handleContinue}>Continue</Button>
+              <Button onClick={handleContinue} disabled={!selectedSubjectId || !selectedChapterId}>Continue</Button>
             ) : (
               <Button onClick={handleSave} disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
