@@ -13,7 +13,8 @@ import {
   Legend,
   Scatter,
 } from 'recharts';
-import { format, eachDayOfInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { format, eachDayOfInterval, startOfMonth, endOfMonth, isSameDay } from 'date-fns';
+import { Card, CardContent } from './ui/card';
 
 interface ChartDataItem {
   date: string; // YYYY-MM-DD
@@ -28,7 +29,7 @@ export interface ProgressOverTimeData {
 }
 
 interface ProgressOverTimeChartProps {
-  data: ProgressOverTime_TimeData | null;
+  data: ProgressOverTimeData | null;
   selectedMonth: Date;
 }
 
@@ -76,12 +77,14 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
       lastSeenProgress[name] = 0;
     });
 
-    return daysInMonth.map(day => {
+    const filledData = daysInMonth.map(day => {
         const dateStr = format(day, 'yyyy-MM-dd');
         
-        // If data exists for this day, update lastSeenProgress
-        if (dataMap.has(dateStr)) {
-            lastSeenProgress = { ...lastSeenProgress, ...dataMap.get(dateStr) };
+        // Find if there is an actual data point for this day
+        const dayDataPoint = dataForMonth.find(d => isSameDay(new Date(d.date), day));
+        
+        if (dayDataPoint) {
+            lastSeenProgress = { ...lastSeenProgress, ...dayDataPoint.subjects };
         }
         
         return {
@@ -90,9 +93,40 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
         };
     });
 
+    // To draw lines correctly, we only want points where data actually exists.
+    // The filledData above is for showing continuous lines. For dots, we need the original points.
+    return filledData.map(dayData => {
+        const originalPoint = dataForMonth.find(d => d.date === dayData.date);
+        if (originalPoint) {
+            return dayData;
+        }
+        // Return a version with nulls for non-data days, so scatter doesn't draw dots
+        const nullSubjects: { [key: string]: null } = {};
+        allSubjectNames.forEach(name => {
+            nullSubjects[name] = null;
+        });
+        return { ...dayData, ...nullSubjects };
+    });
+
   }, [data, selectedMonth]);
   
   const subjectNames = data?.subjectNames || [];
+  const showLine = useMemo(() => (data?.chartData || []).filter(d => {
+    const itemDate = new Date(d.date);
+    return itemDate >= startOfMonth(selectedMonth) && itemDate <= endOfMonth(selectedMonth);
+  }).length > 1, [data, selectedMonth]);
+
+  if (!data || !data.chartData || data.chartData.length === 0) {
+      return (
+          <div className="h-[350px] w-full flex items-center justify-center">
+              <Card className="w-full">
+                  <CardContent className="py-10 text-center text-muted-foreground">
+                      No progress data available to display the chart.
+                  </CardContent>
+              </Card>
+          </div>
+      );
+  }
 
   return (
     <div className="h-[350px] w-full pr-6">
@@ -129,7 +163,7 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
                         backgroundColor: 'hsl(var(--background))',
                         border: '1px solid hsl(var(--border))'
                     }}
-                    formatter={(value: number, name: string) => [`${value.toFixed(1)}%`, name]}
+                    formatter={(value: number, name: string) => value === null ? [null, null] : [`${value.toFixed(1)}%`, name]}
                     labelFormatter={(label) => format(new Date(label), 'PPP')}
                 />
                 <Legend wrapperStyle={{fontSize: "0.8rem"}} />
@@ -139,7 +173,7 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
                       type="monotone" 
                       dataKey={subject} 
                       stroke={COLORS[index % COLORS.length]} 
-                      strokeWidth={2}
+                      strokeWidth={showLine ? 2 : 0}
                       dot={false}
                       connectNulls
                   />
