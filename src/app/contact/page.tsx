@@ -101,12 +101,12 @@ export default function ContactPage() {
 
       </main>
 
-      <footer className="border-t border-border/40">
-        <div className="container py-6 flex items-center justify-between">
+       <footer className="border-t border-border/40 mt-auto">
+        <div className="container py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} PrepVerse. All rights reserved.
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
              <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
              <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contact</Link>
              <Link href="/features" className="text-sm text-muted-foreground hover:text-primary">Features</Link>

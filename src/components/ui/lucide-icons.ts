@@ -19,7 +19,8 @@ import {
   PlusCircle,
   Plus,
   Edit,
-  Bell
+  Bell,
+  Menu
 } from "lucide-react";
 
 export {
@@ -40,5 +41,6 @@ export {
   PlusCircle,
   Plus,
   Edit,
-  Bell
+  Bell,
+  Menu
 };
