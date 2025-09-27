@@ -122,7 +122,8 @@ export default function SettingsPage() {
                 toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
             } else {
                 toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
-                router.refresh(); 
+                // We don't need to call router.refresh() if the key is fetched on profile page navigation
+                router.push('/student/profile');
             }
         } catch (error) {
             toast({ variant: 'destructive', title: "Error", description: "An unexpected error occurred." });
