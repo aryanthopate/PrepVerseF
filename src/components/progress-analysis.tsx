@@ -41,7 +41,18 @@ export function ProgressAnalysis({ data }: ProgressAnalysisProps) {
   const [selectedSubject, setSelectedSubject] = useState<SubjectAnalysis | null>(null);
 
   if (!data?.subjects || data.subjects.length === 0) {
-    return null; 
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Progress Analysis</CardTitle>
+                <CardDescription>A detailed breakdown of your syllabus completion.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-center text-muted-foreground py-10">
+                <p>No progress data available yet.</p>
+                <p>Complete items in the Progress Grid to see your analysis.</p>
+            </CardContent>
+        </Card>
+    );
   }
   
   const completionPercentage = (subject: SubjectAnalysis) => {
