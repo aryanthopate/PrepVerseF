@@ -28,7 +28,7 @@ export interface ProgressOverTimeData {
 }
 
 interface ProgressOverTimeChartProps {
-  data: ProgressOverTimeData | null;
+  data: ProgressOverTime_TimeData | null;
   selectedMonth: Date;
 }
 
@@ -71,6 +71,10 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
     
     // Create a full dataset for the month, filling in missing days
     let lastSeenProgress: { [key: string]: number } = {};
+    const allSubjectNames = data.subjectNames || [];
+    allSubjectNames.forEach(name => {
+      lastSeenProgress[name] = 0;
+    });
 
     return daysInMonth.map(day => {
         const dateStr = format(day, 'yyyy-MM-dd');
@@ -87,14 +91,6 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
     });
 
   }, [data, selectedMonth]);
-  
-  if (!data || processedData.length === 0 || data.chartData.length === 0) {
-    return (
-        <div className="h-[350px] flex items-center justify-center text-muted-foreground">
-            <p>Not enough data to display the progress chart for this month.</p>
-        </div>
-    );
-  }
   
   const subjectNames = data?.subjectNames || [];
 
@@ -145,8 +141,16 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
                       stroke={COLORS[index % COLORS.length]} 
                       strokeWidth={2}
                       dot={false}
-                      connectNulls // This will connect points across gaps
+                      connectNulls
                   />
+                ))}
+                {(subjectNames || []).map((subject, index) => (
+                    <Scatter
+                        key={`${subject}-scatter`}
+                        dataKey={subject}
+                        fill={COLORS[index % COLORS.length]}
+                        shape={<circle r={4} />}
+                    />
                 ))}
             </LineChart>
         </ResponsiveContainer>
