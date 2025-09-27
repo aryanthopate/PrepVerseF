@@ -30,7 +30,7 @@ import {
 } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatDistanceToNow, isToday, getMonth, getYear, parseISO, startOfMonth, isWithinInterval, endOfMonth, eachDayOfInterval, addMonths, subMonths } from 'date-fns';
-import { ProgressOverTimeData } from '@/components/progress-over-time-chart';
+import { ProgressOverTimeChart, type ProgressOverTimeData } from '@/components/progress-over-time-chart';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -414,8 +414,26 @@ export default function StudentDashboard() {
                 </CardContent>
             </Card>
         </div>
-
-        {data.progress_analysis && <ProgressAnalysis data={data.progress_analysis} />}
+        
+        <Card>
+            <CardHeader className='flex flex-row justify-between items-center'>
+                <div>
+                    <CardTitle>Syllabus Progress Over Time</CardTitle>
+                    <CardDescription>Progress for {format(heatmapMonth, 'MMMM yyyy')}</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => subMonths(prev, 1))}>
+                        <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => addMonths(prev, 1))}>
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={heatmapMonth} />
+            </CardContent>
+        </Card>
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
