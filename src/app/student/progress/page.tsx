@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ProgressPage() {
   const { user } = useAuth();
-  const { data, loading, error, setData } = useProgressData(user?.id);
+  const { data, loading, error, refetch } = useProgressData(user?.id);
 
   if (loading) {
     return (
@@ -30,7 +30,7 @@ export default function ProgressPage() {
 
   return (
     <DashboardLayout userRole="student">
-      <ProgressGrid initialData={data} onDataChange={setData} />
+      <ProgressGrid initialData={data} onDataChange={refetch} />
     </DashboardLayout>
   );
 }
