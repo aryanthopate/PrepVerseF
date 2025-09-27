@@ -84,7 +84,6 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
   const [progressView, setProgressView] = useState('overall');
-  const [heatmapMonth, setHeatmapMonth] = useState(startOfMonth(new Date()));
 
   const fetchData = useCallback(async () => {
     if (!user) return;
@@ -415,25 +414,7 @@ export default function StudentDashboard() {
             </Card>
         </div>
         
-        <Card>
-            <CardHeader className='flex flex-row justify-between items-center'>
-                <div>
-                    <CardTitle>Syllabus Progress Over Time</CardTitle>
-                    <CardDescription>Progress for {format(heatmapMonth, 'MMMM yyyy')}</CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => subMonths(prev, 1))}>
-                        <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setHeatmapMonth(prev => addMonths(prev, 1))}>
-                        <ChevronRight className="h-4 w-4" />
-                    </Button>
-                </div>
-            </CardHeader>
-            <CardContent>
-                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={heatmapMonth} />
-            </CardContent>
-        </Card>
+        {data.progress_analysis && <ProgressAnalysis data={data.progress_analysis} />}
 
          <div className="grid gap-6 lg:grid-cols-5">
             <Card className="lg:col-span-3">
