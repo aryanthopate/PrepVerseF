@@ -176,12 +176,15 @@ export default function StudentDashboard() {
 
   const recentActivityChartData = useMemo(() => {
     if (!data?.questions_last_7_days) return [];
-    return [...data.questions_last_7_days]
-      .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .map(item => ({
-        date: format(new Date(item.date), 'MMM dd'),
-        count: item.count
-      }));
+    
+    // Ensure data is sorted by date before passing to chart
+    const sortedData = [...data.questions_last_7_days].sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    
+    return sortedData.map(item => ({
+      // Format date for display on the chart axis
+      date: format(new Date(item.date), 'MMM dd'),
+      count: item.count
+    }));
   }, [data?.questions_last_7_days]);
   
 
@@ -208,6 +211,20 @@ export default function StudentDashboard() {
         </DashboardLayout>
     )
   }
+
+  // --- START: Static data for Progress Chart ---
+  const staticProgressData: ProgressOverTimeData = {
+    subjectNames: ["Physics", "Chemistry", "Maths"],
+    chartData: [
+      { date: '2024-07-01', subjects: { Physics: 10, Chemistry: 5, Maths: 2 } },
+      { date: '2024-07-03', subjects: { Physics: 12, Chemistry: 8, Maths: 5 } },
+      { date: '2024-07-04', subjects: { Physics: 12, Chemistry: 10, Maths: 5 } },
+      { date: '2024-07-08', subjects: { Physics: 18, Chemistry: 12, Maths: 10 } },
+      { date: '2024-07-15', subjects: { Physics: 25, Chemistry: 20, Maths: 15 } },
+      { date: '2024-08-05', subjects: { Physics: 30, Chemistry: 25, Maths: 20 } },
+    ]
+  };
+  // --- END: Static data for Progress Chart ---
 
   return (
     <DashboardLayout userRole="student">
@@ -435,7 +452,7 @@ export default function StudentDashboard() {
                 </div>
             </CardHeader>
             <CardContent>
-                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={heatmapMonth} />
+                <ProgressOverTimeChart data={staticProgressData} selectedMonth={heatmapMonth} />
             </CardContent>
         </Card>
 
@@ -487,5 +504,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    
