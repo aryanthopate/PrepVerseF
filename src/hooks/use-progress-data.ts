@@ -92,18 +92,23 @@ export function useProgressData(userId: string | undefined) {
         };
         
         fetchData();
-        
+    }, [userId, trigger]);
+
+    useEffect(() => {
+        if (!userId) return;
+
         const channel = supabase.channel(`progress-data-changes-for-${userId}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, refetch)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'chapters' }, refetch)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'modules' }, refetch)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'progress' }, refetch)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, () => refetch())
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'chapters' }, () => refetch())
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'modules' }, () => refetch())
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'progress' }, () => refetch())
             .subscribe();
 
         return () => {
             supabase.removeChannel(channel);
         };
-    }, [userId, trigger, refetch]);
+    }, [userId, refetch]);
+
 
     const handleSetData = (newData: ProgressData) => {
         setData(newData);
