@@ -84,6 +84,7 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
   const [progressView, setProgressView] = useState('overall');
+  const [selectedMonth, setSelectedMonth] = useState(new Date());
 
   const fetchData = useCallback(async () => {
     if (!user) return;
@@ -342,6 +343,28 @@ export default function StudentDashboard() {
           </Card>
         </div>
         
+        <Card>
+            <CardHeader>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle>Syllabus Progress Over Time</CardTitle>
+                        <CardDescription>Progress for {format(selectedMonth, 'MMMM yyyy')}</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setSelectedMonth(prev => subMonths(prev, 1))}>
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setSelectedMonth(prev => addMonths(prev, 1))}>
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={selectedMonth} />
+            </CardContent>
+        </Card>
+
         <div className="grid gap-6 md:grid-cols-2">
             <Card className="flex flex-col justify-between">
                 <CardHeader className="pb-2 flex-row items-center justify-between"><CardTitle className="text-base font-medium flex items-center gap-2"><BarChart className="text-primary" />Test Performance</CardTitle></CardHeader>
@@ -379,7 +402,7 @@ export default function StudentDashboard() {
                             </h3>
                             <ScrollArea className="mt-2 space-y-2 h-24">
                                 {analysisData?.strengths && analysisData.strengths.length > 0 ? analysisData.strengths.map((s, index) => (
-                                    <div key={s.chapter_name} className="p-2 rounded-md bg-muted/50 mb-2">
+                                    <div key={index} className="p-2 rounded-md bg-muted/50 mb-2">
                                         {index === 0 && <Badge variant="secondary" className="mb-1 bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Top Strength</Badge>}
                                         <p className="text-sm font-medium leading-tight">{s.chapter_name}</p>
                                         <p className="text-xs text-muted-foreground">{s.subject_name}</p>
@@ -401,7 +424,7 @@ export default function StudentDashboard() {
                             </h3>
                              <ScrollArea className="mt-2 space-y-2 h-24">
                                 {analysisData?.weaknesses && analysisData.weaknesses.length > 0 ? analysisData.weaknesses.map((w, index) => (
-                                    <div key={w.chapter_name} className="p-2 rounded-md bg-muted/50 mb-2">
+                                    <div key={index} className="p-2 rounded-md bg-muted/50 mb-2">
                                         {index === 0 && <Badge variant="secondary" className="mb-1 bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300">Top Focus Area</Badge>}
                                         <p className="text-sm font-medium leading-tight">{w.chapter_name}</p>
                                         <p className="text-xs text-muted-foreground">{w.subject_name}</p>
@@ -464,5 +487,3 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
-    

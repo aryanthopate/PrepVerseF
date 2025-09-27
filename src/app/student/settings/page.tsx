@@ -41,7 +41,7 @@ export default function SettingsPage() {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isPasswordPending, startPasswordTransition] = useTransition();
 
-    const [isResetKeyPending, setIsResetKeyPending] = useState(false);
+    const [isResetKeyPending, startResetKeyTransition] = useTransition();
 
     useEffect(() => {
         if (user) {
@@ -114,22 +114,21 @@ export default function SettingsPage() {
     const handleResetSecretKey = async () => {
         if (!user) return;
         
-        setIsResetKeyPending(true);
-        try {
-            const { error } = await supabase.rpc('reset_student_key', { p_user_id: user.id });
+        startResetKeyTransition(async () => {
+            try {
+                const { error } = await supabase.rpc('reset_student_key', { p_user_id: user.id });
 
-            if (error) {
-                toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
-            } else {
-                toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
-                // We don't need to call router.refresh() if the key is fetched on profile page navigation
-                router.push('/student/profile');
+                if (error) {
+                    toast({ variant: 'destructive', title: "Error", description: `Could not reset secret key. ${error.message}` });
+                } else {
+                    toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
+                    // We don't need to call router.refresh() if the key is fetched on profile page navigation
+                    router.push('/student/profile');
+                }
+            } catch (error) {
+                toast({ variant: 'destructive', title: "Error", description: "An unexpected error occurred." });
             }
-        } catch (error) {
-            toast({ variant: 'destructive', title: "Error", description: "An unexpected error occurred." });
-        } finally {
-            setIsResetKeyPending(false);
-        }
+        });
     };
 
     return (

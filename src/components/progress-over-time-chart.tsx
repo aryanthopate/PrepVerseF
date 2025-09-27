@@ -127,16 +127,7 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
     }).length;
     return dataPointsInMonth > 1;
   }, [data, selectedMonth]);
-
-  const hasDataForMonth = useMemo(() => {
-    if (!data?.chartData) return false;
-    return data.chartData.some(d => {
-      const itemDate = new Date(d.date);
-      return itemDate >= startOfMonth(selectedMonth) && itemDate <= endOfMonth(selectedMonth);
-    });
-  }, [data, selectedMonth]);
-
-
+  
   return (
     <div className="h-[350px] w-full pr-6">
         <ResponsiveContainer width="100%" height="100%">
@@ -200,5 +191,3 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
     </div>
   );
 }
-
-    

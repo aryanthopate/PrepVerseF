@@ -34,42 +34,61 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  const fetchUserProfile = useCallback(async (sessionUser: SupabaseUser | null) => {
+  const fetchUserProfile = useCallback(async (sessionUser: SupabaseUser | null): Promise<User | null> => {
     if (!sessionUser) {
       setUser(null);
       return null;
     }
     
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('id, name, role, avatar_url')
-      .eq('id', sessionUser.id)
-      .single();
-    
-    if (profile) {
-      const fullUser: User = {
-        ...sessionUser,
-        id: profile.id,
-        name: profile.name,
-        role: profile.role,
-        photoURL: profile.avatar_url,
-        email: sessionUser.email,
-      };
-      setUser(fullUser);
-      return fullUser;
+    try {
+        const { data: profile } = await supabase
+        .from('profiles')
+        .select('id, name, role, avatar_url')
+        .eq('id', sessionUser.id)
+        .single();
+        
+        if (profile) {
+        const fullUser: User = {
+            ...sessionUser,
+            id: profile.id,
+            name: profile.name,
+            role: profile.role,
+            photoURL: profile.avatar_url,
+            email: sessionUser.email,
+        };
+        setUser(fullUser);
+        return fullUser;
+        }
+    } catch (error) {
+        console.error("Error fetching user profile, signing out.", error);
+        await supabase.auth.signOut();
     }
-    // If no profile, treat as logged out
+    
     setUser(null);
     return null;
   }, []);
 
   const refetchUser = useCallback(async () => {
-    const { data: { user: sessionUser } } = await supabase.auth.getUser();
-    await fetchUserProfile(sessionUser);
+    const { data: { session } } = await supabase.auth.getSession();
+    await fetchUserProfile(session?.user ?? null);
   }, [fetchUserProfile]);
 
 
   useEffect(() => {
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        setLoading(true);
+        if (event === 'SIGNED_OUT') {
+          setUser(null);
+          router.push('/login');
+        } else if (session?.user){
+          await fetchUserProfile(session.user);
+        }
+        setLoading(false);
+      }
+    );
+    
+    // Initial load
     const checkInitialSession = async () => {
        const { data: { session } } = await supabase.auth.getSession();
        await fetchUserProfile(session?.user || null);
@@ -77,18 +96,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
     checkInitialSession();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setLoading(true);
-        await fetchUserProfile(session?.user || null);
-        setLoading(false);
-      }
-    );
 
     return () => {
       authListener?.subscription.unsubscribe();
     };
-  }, [fetchUserProfile]);
+  }, [fetchUserProfile, router]);
 
 
   const login = async (email: string, password: string) => {
@@ -124,7 +136,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     await supabase.auth.signOut();
-    router.push('/login');
   };
 
   const linkStudent = async (secretKey: string) => {
@@ -148,13 +159,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const isAuthRoute = pathname === '/login' || pathname === '/signup';
     const isProtectedRoute = pathname.startsWith('/student') || pathname.startsWith('/parent');
-
+    
     if (!user && isProtectedRoute) {
-      router.push('/login');
+        router.push('/login');
     }
-     if (user && isAuthRoute) {
-      router.push(user.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
+    
+    if (user && isAuthRoute) {
+        router.push(user.role === 'student' ? '/student/dashboard' : '/parent/dashboard');
     }
+
   }, [user, loading, pathname, router]);
 
   return (
@@ -171,5 +184,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
-    
