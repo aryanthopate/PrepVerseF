@@ -43,10 +43,13 @@ const COLORS = [
   "#a4de6c",
 ];
 
-const tickFormatter = (tick: string, index: number) => {
-    // Show a tick every 2 days to prevent clutter
-    if (index % 2 !== 0) return '';
-    return format(new Date(tick), 'dd');
+const tickFormatter = (tick: string) => {
+    const dayOfMonth = parseInt(format(new Date(tick), 'd'), 10);
+    // Show a tick every 2 days to prevent clutter, but always show the 1st
+    if (dayOfMonth === 1 || dayOfMonth % 2 !== 0) {
+        return format(new Date(tick), 'dd');
+    }
+    return '';
 }
 
 
@@ -67,20 +70,21 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
     }).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
 
-    // Create a map of the data for quick lookups
     const dataMap = new Map(dataForMonth.map(item => [item.date, item.subjects]));
     
-    // Create a full dataset for the month, filling in missing days
     let lastSeenProgress: { [key: string]: number } = {};
     const allSubjectNames = data.subjectNames || [];
     allSubjectNames.forEach(name => {
-      lastSeenProgress[name] = 0;
+      // Find the last known value before the start of the month
+      const lastValueBeforeMonth = [...data.chartData]
+          .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+          .find(d => new Date(d.date) < monthStart && d.subjects[name] !== undefined);
+      lastSeenProgress[name] = lastValueBeforeMonth ? lastValueBeforeMonth.subjects[name] : 0;
     });
 
     const filledData = daysInMonth.map(day => {
         const dateStr = format(day, 'yyyy-MM-dd');
         
-        // Find if there is an actual data point for this day
         const dayDataPoint = dataForMonth.find(d => isSameDay(new Date(d.date), day));
         
         if (dayDataPoint) {
@@ -93,12 +97,15 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
         };
     });
 
-    // To draw lines correctly, we only want points where data actually exists.
-    // The filledData above is for showing continuous lines. For dots, we need the original points.
     return filledData.map(dayData => {
         const originalPoint = dataForMonth.find(d => d.date === dayData.date);
         if (originalPoint) {
-            return dayData;
+            // Merge original subjects over the last seen progress to only show real data points
+            const pointSubjects: { [key: string]: number | null } = {};
+            allSubjectNames.forEach(name => {
+                pointSubjects[name] = originalPoint.subjects[name] !== undefined ? originalPoint.subjects[name] : null;
+            });
+            return { ...dayData, ...pointSubjects};
         }
         // Return a version with nulls for non-data days, so scatter doesn't draw dots
         const nullSubjects: { [key: string]: null } = {};
@@ -111,22 +118,15 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
   }, [data, selectedMonth]);
   
   const subjectNames = data?.subjectNames || [];
-  const showLine = useMemo(() => (data?.chartData || []).filter(d => {
-    const itemDate = new Date(d.date);
-    return itemDate >= startOfMonth(selectedMonth) && itemDate <= endOfMonth(selectedMonth);
-  }).length > 1, [data, selectedMonth]);
-
-  if (!data || !data.chartData || data.chartData.length === 0) {
-      return (
-          <div className="h-[350px] w-full flex items-center justify-center">
-              <Card className="w-full">
-                  <CardContent className="py-10 text-center text-muted-foreground">
-                      No progress data available to display the chart.
-                  </CardContent>
-              </Card>
-          </div>
-      );
-  }
+  
+  const showLine = useMemo(() => {
+    if (!data?.chartData) return false;
+    const dataPointsInMonth = data.chartData.filter(d => {
+        const itemDate = new Date(d.date);
+        return itemDate >= startOfMonth(selectedMonth) && itemDate <= endOfMonth(selectedMonth);
+    }).length;
+    return dataPointsInMonth > 1;
+  }, [data, selectedMonth]);
 
   return (
     <div className="h-[350px] w-full pr-6">
