@@ -41,7 +41,7 @@ export default function SettingsPage() {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isPasswordPending, startPasswordTransition] = useTransition();
 
-    const [isResetKeyPending, startResetKeyTransition] = useTransition();
+    const [isResetKeyPending, setIsResetKeyPending] = useState(false);
 
     useEffect(() => {
         if (user) {
@@ -111,11 +111,11 @@ export default function SettingsPage() {
         });
     };
 
-    const handleResetSecretKey = () => {
+    const handleResetSecretKey = async () => {
         if (!user) return;
         
-        startResetKeyTransition(async () => {
-          try {
+        setIsResetKeyPending(true);
+        try {
             const { error } = await supabase.rpc('reset_student_key', { p_user_id: user.id });
 
             if (error) {
@@ -124,10 +124,11 @@ export default function SettingsPage() {
                 toast({ title: "Secret Key Reset", description: "Your secret key has been successfully reset." });
                 router.refresh(); 
             }
-          } catch (error) {
-              toast({ variant: 'destructive', title: "Error", description: "An unexpected error occurred." });
-          }
-        });
+        } catch (error) {
+            toast({ variant: 'destructive', title: "Error", description: "An unexpected error occurred." });
+        } finally {
+            setIsResetKeyPending(false);
+        }
     };
 
     return (
