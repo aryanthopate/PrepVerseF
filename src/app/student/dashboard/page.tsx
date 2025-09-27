@@ -67,13 +67,7 @@ interface DashboardData {
   avg_test_score: number;
   highest_test_score: number;
   upcoming_tests: { id: number; name: string; test_date: string }[];
-  progress_over_time: {
-    chartData: {
-      date: string;
-      subjects: Record<string, number>;
-    }[];
-    subjectNames: string[];
-  } | null;
+  progress_over_time: ProgressOverTimeData | null;
 }
 
 interface AnalysisData {
@@ -211,20 +205,6 @@ export default function StudentDashboard() {
         </DashboardLayout>
     )
   }
-
-  // --- START: Static data for Progress Chart ---
-  const staticProgressData: ProgressOverTimeData = {
-    subjectNames: ["Physics", "Chemistry", "Maths"],
-    chartData: [
-      { date: '2024-07-01', subjects: { Physics: 10, Chemistry: 5, Maths: 2 } },
-      { date: '2024-07-03', subjects: { Physics: 12, Chemistry: 8, Maths: 5 } },
-      { date: '2024-07-04', subjects: { Physics: 12, Chemistry: 10, Maths: 5 } },
-      { date: '2024-07-08', subjects: { Physics: 18, Chemistry: 12, Maths: 10 } },
-      { date: '2024-07-15', subjects: { Physics: 25, Chemistry: 20, Maths: 15 } },
-      { date: '2024-08-05', subjects: { Physics: 30, Chemistry: 25, Maths: 20 } },
-    ]
-  };
-  // --- END: Static data for Progress Chart ---
 
   return (
     <DashboardLayout userRole="student">
@@ -452,7 +432,7 @@ export default function StudentDashboard() {
                 </div>
             </CardHeader>
             <CardContent>
-                <ProgressOverTimeChart data={staticProgressData} selectedMonth={heatmapMonth} />
+                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={heatmapMonth} />
             </CardContent>
         </Card>
 

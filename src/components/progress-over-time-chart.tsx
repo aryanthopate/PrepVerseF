@@ -13,7 +13,7 @@ import {
   Legend,
   Scatter,
 } from 'recharts';
-import { format, getMonth, getYear, eachDayOfInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { format, eachDayOfInterval, startOfMonth, endOfMonth } from 'date-fns';
 
 interface ChartDataItem {
   date: string; // YYYY-MM-DD
@@ -60,8 +60,14 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
     const monthEnd = endOfMonth(selectedMonth);
     const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd });
 
+    const dataForMonth = data.chartData.filter(item => {
+        const itemDate = new Date(item.date);
+        return itemDate >= monthStart && itemDate <= monthEnd;
+    }).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+
     // Create a map of the data for quick lookups
-    const dataMap = new Map(data.chartData.map(item => [item.date, item.subjects]));
+    const dataMap = new Map(dataForMonth.map(item => [item.date, item.subjects]));
     
     // Create a full dataset for the month, filling in missing days
     let lastSeenProgress: { [key: string]: number } = {};
@@ -82,14 +88,14 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
 
   }, [data, selectedMonth]);
   
-  if (!data || data.chartData.length === 0) {
+  if (!data || processedData.length === 0 || data.chartData.length === 0) {
     return (
         <div className="h-[350px] flex items-center justify-center text-muted-foreground">
             <p>Not enough data to display the progress chart for this month.</p>
         </div>
     );
   }
-
+  
   const subjectNames = data?.subjectNames || [];
 
   return (
