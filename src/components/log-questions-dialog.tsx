@@ -75,6 +75,7 @@ export function LogQuestionsDialog({
     setCorrect('');
     setIncorrect('');
     setIsLoading(false);
+    setEditingLog(null);
   };
   
   useEffect(() => {
@@ -96,12 +97,9 @@ export function LogQuestionsDialog({
   }, [existingLog, chapters, isOpen]);
 
   const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
     if (!open) {
-      setIsOpen(false);
-      setEditingLog(null);
       resetForm();
-    } else {
-      setIsOpen(true);
     }
   };
 
@@ -173,15 +171,16 @@ export function LogQuestionsDialog({
         : await supabase.from('question_logs').insert(logData);
 
       if (error) {
+        throw error;
+      }
+      
+      toast({ title: existingLog ? 'Log Updated' : 'Log Saved', description: 'Your progress has been recorded.' });
+      onLogSaved();
+      handleOpenChange(false);
+
+    } catch (error: any) {
         console.error("Save error:", error);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not save the log.' });
-      } else {
-        toast({ title: existingLog ? 'Log Updated' : 'Log Saved', description: 'Your progress has been recorded.' });
-        onLogSaved();
-        handleOpenChange(false);
-      }
-    } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
     } finally {
         setIsLoading(false);
     }
@@ -246,7 +245,7 @@ export function LogQuestionsDialog({
             )}
           </div>
           <div className='flex justify-end gap-2'>
-            <DialogClose asChild><Button variant="outline" disabled={isLoading}>Cancel</Button></DialogClose>
+            <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isLoading}>Cancel</Button>
             {step === 1 ? (
               <Button onClick={handleContinue} disabled={!selectedSubjectId || !selectedChapterId}>Continue</Button>
             ) : (

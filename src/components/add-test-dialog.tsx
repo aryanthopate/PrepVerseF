@@ -111,7 +111,6 @@ export function AddTestDialog({
 
   const [isLoading, setIsLoading] = useState(false);
   const [isScheduled, setIsScheduled] = useState(false);
-  const [isUpdatingScheduled, setIsUpdatingScheduled] = useState(false);
   
 
   const resetState = () => {
@@ -130,14 +129,13 @@ export function AddTestDialog({
     setUnattemptedQuestions('');
     setTotalQuestions('');
     setIsScheduled(false);
-    setIsUpdatingScheduled(false);
     setIsLoading(false);
+    setEditingTest(null);
   }
 
   useEffect(() => {
     if (isOpen) {
       if (existingTest) {
-          setIsUpdatingScheduled(existingTest.status === 'scheduled');
           setTestType(existingTest.test_type);
           setTestName(existingTest.name);
           setCategoryId(existingTest.category_id ? String(existingTest.category_id) : '');
@@ -169,12 +167,9 @@ export function AddTestDialog({
   }, [existingTest, isOpen]);
 
   const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
     if (!open) {
-      setIsOpen(false);
-      setEditingTest(null);
       resetState();
-    } else {
-      setIsOpen(true);
     }
   };
 
@@ -253,8 +248,7 @@ export function AddTestDialog({
         });
 
         if (error) {
-          console.error("Update error:", error);
-          toast({ variant: 'destructive', title: 'Error', description: `Could not update the test. ${error.message}` });
+          throw error;
         } else {
           toast({ title: 'Test Updated' });
           onTestSaved();
@@ -315,16 +309,16 @@ export function AddTestDialog({
         const { error } = await supabase.from('test_results').insert({ ...newTestData, user_id: user.id });
         
         if (error) {
-          console.error("Save error:", error);
-          toast({ variant: 'destructive', title: 'Error', description: `Could not save the test. ${error.message}` });
+          throw error;
         } else {
           toast({ title: 'Test Saved' });
           onTestSaved();
           handleOpenChange(false);
         }
       }
-    } catch(e) {
-      toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
+    } catch(error: any) {
+        console.error("Save/Update error:", error);
+        toast({ variant: 'destructive', title: 'Error', description: `Could not save the test. ${error.message}` });
     } finally {
       setIsLoading(false);
     }
@@ -359,8 +353,6 @@ export function AddTestDialog({
         );
       
       case 2: // Enter Details
-        const showSubjectSelector = testType === 'subject_wise' || testType === 'chapter_wise';
-        const showChapterSelector = testType === 'chapter_wise';
         const isEditingCompletedTest = existingTest && existingTest.status === 'completed';
 
         return (
@@ -406,13 +398,13 @@ export function AddTestDialog({
                         </PopoverContent>
                     </Popover>
                 </div>
-                 {showSubjectSelector && !existingTest && (
+                 {(testType === 'subject_wise' || testType === 'chapter_wise') && !existingTest && (
                      <div className='space-y-2'>
                         <Label>Subjects</Label>
                         <MultiSelect options={subjects.map(s => ({ value: s.id, label: s.name }))} selected={selectedSubjects} setSelected={setSelectedSubjects} placeholder="Select subjects..." />
                     </div>
                 )}
-                {showChapterSelector && !existingTest && (
+                {testType === 'chapter_wise' && !existingTest && (
                      <div className='space-y-2'>
                         <Label>Chapters</Label>
                         <MultiSelect options={availableChapters.map(c => ({ value: c.id, label: c.name }))} selected={selectedChapters} setSelected={setSelectedChapters} placeholder="Select chapters..." />
@@ -488,17 +480,7 @@ export function AddTestDialog({
         toast({ variant: 'destructive', title: "Please select a test type."});
         return;
     }
-    if (step === 2 && (testType === 'subject_wise' || testType === 'chapter_wise')) {
-        if (testType === 'subject_wise' && selectedSubjects.length === 0) {
-            toast({ variant: 'destructive', title: "Please select at least one subject."});
-            return;
-        }
-        if (testType === 'chapter_wise' && selectedChapters.length === 0) {
-            toast({ variant: 'destructive', title: "Please select at least one chapter."});
-            return;
-        }
-    }
-    setStep(step + 1);
+    setStep(2);
   };
   
   const handleBack = () => {
@@ -527,7 +509,7 @@ export function AddTestDialog({
             )}
             </div>
             <div className='flex justify-end gap-2'>
-            <DialogClose asChild><Button variant="outline" disabled={isLoading}>Cancel</Button></DialogClose>
+            <Button variant="outline" disabled={isLoading} onClick={() => handleOpenChange(false)}>Cancel</Button>
             {step === 1 ? (
                 <Button onClick={handleNext} disabled={!testType}>Continue <ArrowRight className="ml-2 h-4 w-4" /></Button>
             ) : (

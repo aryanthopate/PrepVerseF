@@ -54,13 +54,13 @@ export function useProgressData(userId: string | undefined) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const fetchData = useCallback(async () => {
+    const fetchData = useCallback(async (isRefetch = false) => {
         if (!userId) {
-            setLoading(true); // Keep loading until we have a user ID
+            if (!isRefetch) setLoading(true);
             return;
         }
 
-        setLoading(true);
+        if (!isRefetch) setLoading(true);
         setError(null);
 
         try {
@@ -81,16 +81,28 @@ export function useProgressData(userId: string | undefined) {
             setError(err.message || "An unknown error occurred.");
             setData(null);
         } finally {
-            setLoading(false);
+            if (!isRefetch) setLoading(false);
         }
     }, [userId]);
 
     useEffect(() => {
+        fetchData();
+        
         if (userId) {
-            fetchData();
+            const changes = supabase.channel(`progress-data-changes-for-${userId}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, () => fetchData(true))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'chapters' }, () => fetchData(true))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'modules' }, () => fetchData(true))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'progress' }, () => fetchData(true))
+                .subscribe();
+
+            return () => {
+                supabase.removeChannel(changes);
+            };
         }
     }, [userId, fetchData]);
 
+    // This function is kept for optimistic updates, but real-time subscription will handle syncing.
     const handleSetData = (newData: ProgressData) => {
         setData(newData);
     }
