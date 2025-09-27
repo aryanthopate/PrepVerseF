@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -83,7 +82,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     } else {
       setActiveSubjectId(null);
     }
-  }, [initialData]);
+  }, [initialData, activeSubjectId]);
 
   useEffect(() => {
     if (editingChapter) {
@@ -114,17 +113,18 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
     const newCompletedState = !currentState;
     
-    // Optimistic update
+    const originalProgress = data.progress;
+
     const updatedProgress = (data.progress || []).map(p => {
       if (p.chapter_id === chapterId && p.module_id === moduleId) {
         return { ...p, completed: newCompletedState };
       }
       return p;
     });
-    // If not found, add it
+    
     if (!updatedProgress.some(p => p.chapter_id === chapterId && p.module_id === moduleId)) {
          updatedProgress.push({
-            id: Date.now(), // Temporary ID
+            id: Date.now(),
             user_id: user.id,
             chapter_id: chapterId,
             module_id: moduleId,
@@ -132,7 +132,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
             created_at: new Date().toISOString()
          });
     }
-    onDataChange({ ...data, progress: updatedProgress });
+    setData({ ...data, progress: updatedProgress });
 
     const { error } = await supabase.from('progress').upsert({
       user_id: user.id,
@@ -143,8 +143,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
     if (error) {
       toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
-      // Revert optimistic update on error
-      refetch();
+      setData({ ...data, progress: originalProgress });
     }
   };
 
@@ -157,6 +156,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ title: "Module Added" });
       setNewModuleName("");
       setAddModuleOpen(false);
+      refetch();
     } catch (error: any) {
        toast({ variant: 'destructive', title: "Error", description: "Failed to add module."});
     } finally {
@@ -171,6 +171,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ variant: 'destructive', title: "Error", description: "Failed to delete module." });
     } else {
       toast({ title: "Module Deleted" });
+      refetch();
     }
   };
 
@@ -178,11 +179,15 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     if (!newSubjectName.trim() || !user || !data) return;
     setIsSaving(true);
     try {
-      const { error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
+      const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
       if (error) throw error;
       toast({ title: "Subject Added" });
       setNewSubjectName("");
       setAddSubjectOpen(false);
+      refetch();
+      if (newSubject) {
+        setActiveSubjectId(newSubject.id);
+      }
     } catch (error: any) {
       toast({ variant: 'destructive', title: "Error", description: "Subject might already exist." });
     } finally {
@@ -197,6 +202,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ variant: 'destructive', title: "Error", description: "Failed to delete subject." });
     } else {
       toast({ title: "Subject Deleted" });
+      refetch();
       if (activeSubjectId === subjectId) {
         const remainingSubjects = data.subjects.filter(s => s.id !== subjectId);
         setActiveSubjectId(remainingSubjects.length > 0 ? remainingSubjects[0].id : null);
@@ -216,6 +222,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ title: "Chapter Added" });
       setNewChapterName("");
       setAddChapterOpen(false);
+      refetch();
     } catch (error: any) {
       toast({ variant: 'destructive', title: "Error", description: "Chapter might already exist for this subject." });
     } finally {
@@ -230,6 +237,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ variant: 'destructive', title: "Error", description: "Failed to delete chapter." });
     } else {
       toast({ title: "Chapter Deleted" });
+      refetch();
     }
   }
 
@@ -244,6 +252,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       if (error) throw error;
       toast({ title: "Chapter Updated" });
       setEditingChapter(null);
+      refetch();
     } catch (error: any) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to update chapter." });
     } finally {

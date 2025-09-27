@@ -53,59 +53,61 @@ export function useProgressData(userId: string | undefined) {
     const [data, setData] = useState<ProgressData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [trigger, setTrigger] = useState(0);
 
-    const fetchData = useCallback(async (isRefetch = false) => {
-        if (!userId) {
-            if (!isRefetch) setLoading(true);
-            return;
-        }
-
-        if (!isRefetch) setLoading(true);
-        setError(null);
-
-        try {
-            const { data: progressData, error: rpcError } = await supabase.rpc('get_user_progress', { p_user_id: userId });
-
-            if (rpcError) {
-                throw rpcError;
-            }
-            
-            if (progressData) {
-              setData(progressData as ProgressData);
-            } else {
-              setData(null);
-            }
-
-        } catch (err: any) {
-            console.error("Error fetching progress data:", err);
-            setError(err.message || "An unknown error occurred.");
-            setData(null);
-        } finally {
-            if (!isRefetch) setLoading(false);
-        }
-    }, [userId]);
+    const refetch = useCallback(() => {
+        setTrigger(t => t + 1);
+    }, []);
 
     useEffect(() => {
+        const fetchData = async () => {
+            if (!userId) {
+                setLoading(false);
+                return;
+            }
+
+            setLoading(true);
+            setError(null);
+
+            try {
+                const { data: progressData, error: rpcError } = await supabase.rpc('get_user_progress', { p_user_id: userId });
+
+                if (rpcError) {
+                    throw rpcError;
+                }
+                
+                if (progressData) {
+                  setData(progressData as ProgressData);
+                } else {
+                  setData(null);
+                }
+
+            } catch (err: any) {
+                console.error("Error fetching progress data:", err);
+                setError(err.message || "An unknown error occurred.");
+                setData(null);
+            } finally {
+                setLoading(false);
+            }
+        };
+        
         fetchData();
         
-        if (userId) {
-            const changes = supabase.channel(`progress-data-changes-for-${userId}`)
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, () => fetchData(true))
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'chapters' }, () => fetchData(true))
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'modules' }, () => fetchData(true))
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'progress' }, () => fetchData(true))
-                .subscribe();
+        const channel = supabase.channel(`progress-data-changes-for-${userId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, refetch)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'chapters' }, refetch)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'modules' }, refetch)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'progress' }, refetch)
+            .subscribe();
 
-            return () => {
-                supabase.removeChannel(changes);
-            };
-        }
-    }, [userId, fetchData]);
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [userId, trigger, refetch]);
 
-    // This function is kept for optimistic updates, but real-time subscription will handle syncing.
     const handleSetData = (newData: ProgressData) => {
         setData(newData);
     }
 
-    return { data, loading, error, refetch: fetchData, setData: handleSetData };
+    return { data, loading, error, refetch, setData: handleSetData };
 }
