@@ -139,11 +139,6 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
 
   return (
     <div className="h-[350px] w-full pr-6">
-       {!hasDataForMonth ? (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-            No progress data available to display the chart for this month.
-          </div>
-        ) : (
         <ResponsiveContainer width="100%" height="100%">
             <LineChart
                 data={processedData}
@@ -202,7 +197,8 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
                 ))}
             </LineChart>
         </ResponsiveContainer>
-      )}
     </div>
   );
 }
+
+    
