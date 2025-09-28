@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -108,42 +109,51 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
   const handleCheckboxChange = async (chapterId: number, moduleId: number, currentState: boolean) => {
     if (isReadOnly || !user || !data) return;
-
+  
     const newCompletedState = !currentState;
     
     // Optimistic UI update
-    if (data) {
-      const updatedProgress = data.progress.map(p => {
+    setData(currentData => {
+      if (!currentData) return null;
+  
+      let progressFound = false;
+      const updatedProgress = currentData.progress.map(p => {
         if (p.chapter_id === chapterId && p.module_id === moduleId) {
+          progressFound = true;
           return { ...p, completed: newCompletedState };
         }
         return p;
       });
-      // If progress item doesn't exist, add it
-      if (!updatedProgress.some(p => p.chapter_id === chapterId && p.module_id === moduleId)) {
+  
+      if (!progressFound) {
         updatedProgress.push({
-            id: Date.now(), // Temporary ID for client-side
-            user_id: user.id,
-            chapter_id: chapterId,
-            module_id: moduleId,
-            completed: newCompletedState,
-            created_at: new Date().toISOString()
+          id: Date.now(), // Temporary ID
+          user_id: user.id,
+          chapter_id: chapterId,
+          module_id: moduleId,
+          completed: newCompletedState,
+          created_at: new Date().toISOString()
         });
       }
-      setData({ ...data, progress: updatedProgress });
-    }
-
-
+  
+      return { ...currentData, progress: updatedProgress };
+    });
+  
     const { error } = await supabase.from('progress').upsert({
       user_id: user.id,
       chapter_id: chapterId,
       module_id: moduleId,
       completed: newCompletedState
     }, { onConflict: 'user_id, chapter_id, module_id' });
-
+  
     if (error) {
       toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
       onDataChange(); // Revert on error
+    } else {
+      // Small optimization: only refetch if we created a new progress item, to get the real ID
+      if (!currentState) {
+          onDataChange();
+      }
     }
   };
 
@@ -509,3 +519,5 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     </Card>
   );
 }
+
+    
