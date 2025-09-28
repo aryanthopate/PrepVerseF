@@ -1,386 +1,499 @@
+-- Drop existing functions
+drop function if exists get_user_progress(uuid);
+drop function if exists setup_user_exam(uuid, text, text[], text[]);
+drop function if exists get_student_dashboard_overview(uuid);
+drop function if exists get_goal_analytics_data(uuid);
+drop function if exists get_question_analytics_data(uuid);
+drop function if exists get_test_analytics_data(uuid);
+drop function if exists link_student_by_key(uuid, text);
+drop function if exists get_linked_students(uuid);
+drop function if exists create_student_key_if_not_exists(uuid);
+drop function if exists reset_student_key(uuid);
+drop function if exists update_test_result(integer,text,integer,timestamp with time zone,numeric,numeric,numeric,integer,integer,integer,text);
+drop function if exists get_student_analysis_data(uuid);
 
--- Drop existing functions to avoid conflicts
+-- Drop the trigger before dropping the function it depends on
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
+-- Now, drop the function
 DROP FUNCTION IF EXISTS handle_new_user();
-DROP FUNCTION IF EXISTS get_user_progress(uuid);
-DROP FUNCTION IF EXISTS get_student_dashboard_overview(uuid);
-DROP FUNCTION IF EXISTS get_student_analysis_data(uuid);
-DROP FUNCTION IF EXISTS get_goal_analytics_data(uuid);
-DROP FUNCTION IF EXISTS get_question_analytics_data(uuid);
-DROP FUNCTION IF EXISTS get_test_analytics_data(uuid);
-DROP FUNCTION IF EXISTS setup_user_exam(uuid, text, text[], text[]);
-DROP FUNCTION IF EXISTS update_test_result(integer,text,integer,timestamp with time zone,numeric,numeric,numeric,integer,integer,integer,text);
-DROP FUNCTION IF EXISTS create_student_key_if_not_exists(uuid);
-DROP FUNCTION IF EXISTS reset_student_key(uuid);
-DROP FUNCTION IF EXISTS link_student_by_key(uuid, text);
-DROP FUNCTION IF EXISTS get_linked_students(uuid);
 
 
--- Enable HTTP extension
-CREATE EXTENSION IF NOT EXISTS http;
+-- Create or replace functions
 
--- Create a table for public profiles
-CREATE TABLE IF NOT EXISTS profiles (
-  id uuid NOT NULL PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  name TEXT,
-  role TEXT,
-  email TEXT,
-  avatar_url TEXT
+--
+-- Create profiles table
+--
+create table if not exists profiles (
+  id uuid references auth.users on delete cascade not null primary key,
+  name text,
+  role text,
+  avatar_url text,
+  email text
 );
 
--- Set up Row Level Security (RLS)
--- See https://supabase.com/docs/guides/auth/row-level-security
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+alter table profiles enable row level security;
 
-CREATE POLICY "Public profiles are viewable by everyone." ON profiles
-  FOR SELECT USING (true);
+create policy "Public profiles are viewable by everyone."
+  on profiles for select
+  using ( true );
 
-CREATE POLICY "Users can insert their own profile." ON profiles
-  FOR INSERT WITH CHECK (auth.uid() = id);
+create policy "Users can insert their own profile."
+  on profiles for insert
+  with check ( auth.uid() = id );
 
-CREATE POLICY "Users can update their own profile." ON profiles
-  FOR UPDATE USING (auth.uid() = id);
+create policy "Users can update own profile."
+  on profiles for update
+  using ( auth.uid() = id );
 
--- This trigger automatically creates a profile for new users.
-CREATE OR REPLACE FUNCTION handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.profiles (id, name, role, email)
-  VALUES (new.id, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'role', new.email);
-  RETURN new;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
-
-
--- Table for exam settings
-CREATE TABLE IF NOT EXISTS exam_settings (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid() REFERENCES profiles(id) ON DELETE CASCADE,
-    exam_name TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-ALTER TABLE exam_settings ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own exam settings." ON exam_settings FOR ALL USING (auth.uid() = id);
-
--- Table for subjects
-CREATE TABLE IF NOT EXISTS subjects (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(user_id, name)
-);
-ALTER TABLE subjects ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own subjects." ON subjects FOR ALL USING (auth.uid() = user_id);
-
-
--- Table for chapters
-CREATE TABLE IF NOT EXISTS chapters (
-    id SERIAL PRIMARY KEY,
-    subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(user_id, subject_id, name)
-);
-ALTER TABLE chapters ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own chapters." ON chapters FOR ALL USING (auth.uid() = user_id);
-
--- Table for modules
-CREATE TABLE IF NOT EXISTS modules (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(user_id, name)
-);
-ALTER TABLE modules ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own modules." ON modules FOR ALL USING (auth.uid() = user_id);
-
-
--- Table for progress tracking
-CREATE TABLE IF NOT EXISTS progress (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    chapter_id INTEGER NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
-    module_id INTEGER NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
-    completed BOOLEAN NOT NULL DEFAULT false,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(user_id, chapter_id, module_id)
-);
-ALTER TABLE progress ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own progress." ON progress FOR ALL USING (auth.uid() = user_id);
-
--- Table for question logs
-CREATE TABLE IF NOT EXISTS question_logs (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    chapter_id INTEGER NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
-    total_questions INTEGER NOT NULL,
-    correct_questions INTEGER NOT NULL,
-    incorrect_questions INTEGER NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-ALTER TABLE question_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own question logs." ON question_logs FOR ALL USING (auth.uid() = user_id);
-
-
--- Table for goals
-CREATE TABLE IF NOT EXISTS goals (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    goal_text TEXT NOT NULL,
-    is_completed BOOLEAN NOT NULL DEFAULT false,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    completed_at TIMESTAMPTZ
-);
-ALTER TABLE goals ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own goals." ON goals FOR ALL USING (auth.uid() = user_id);
-
--- Table for test categories
-CREATE TABLE IF NOT EXISTS test_categories (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(user_id, name)
-);
-ALTER TABLE test_categories ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own test categories." ON test_categories FOR ALL USING (auth.uid() = user_id);
-
-
--- Table for test results
-CREATE TABLE IF NOT EXISTS test_results (
-    id SERIAL PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    category_id INTEGER REFERENCES test_categories(id) ON DELETE SET NULL,
-    name TEXT NOT NULL,
-    test_date TIMESTAMPTZ NOT NULL,
-    test_type TEXT NOT NULL,
-    subjects INTEGER[],
-    chapters INTEGER[],
-    total_marks NUMERIC NOT NULL,
-    marks_for_correct NUMERIC NOT NULL,
-    negative_marks NUMERIC NOT NULL,
-    correct_questions INTEGER,
-    incorrect_questions INTEGER,
-    unattempted_questions INTEGER,
-    total_marks_obtained NUMERIC,
-    status TEXT NOT NULL DEFAULT 'completed', -- 'completed' or 'scheduled'
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-ALTER TABLE test_results ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage their own test results." ON test_results FOR ALL USING (auth.uid() = user_id);
-
-
--- Table for parent-student relationships
-CREATE TABLE IF NOT EXISTS parent_student_links (
-    id SERIAL PRIMARY KEY,
-    parent_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    student_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(parent_id, student_id)
-);
-ALTER TABLE parent_student_links ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Parents can manage their own links." ON parent_student_links FOR ALL USING (auth.uid() = parent_id);
-CREATE POLICY "Students can view who is linked to them." ON parent_student_links FOR SELECT USING (auth.uid() = student_id);
-
-
--- Table for student secret keys
-CREATE TABLE IF NOT EXISTS student_secret_keys (
-    id uuid PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
-    secret_key TEXT NOT NULL UNIQUE,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-ALTER TABLE student_secret_keys ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can read their own secret key." ON student_secret_keys FOR SELECT USING (auth.uid() = id);
-
-
--- RPC function to get all data for progress grid
-CREATE OR REPLACE FUNCTION get_user_progress(p_user_id uuid)
-RETURNS json
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    exam_setting_data json;
-    subjects_data json;
-    chapters_data json;
-    modules_data json;
-    progress_data json;
-BEGIN
-    SELECT to_json(e) INTO exam_setting_data FROM exam_settings e WHERE e.id = p_user_id;
-    SELECT json_agg(to_json(s)) INTO subjects_data FROM subjects s WHERE s.user_id = p_user_id;
-    SELECT json_agg(to_json(c)) INTO chapters_data FROM chapters c WHERE c.user_id = p_user_id;
-    SELECT json_agg(to_json(m)) INTO modules_data FROM modules m WHERE m.user_id = p_user_id;
-    SELECT json_agg(to_json(p)) INTO progress_data FROM progress p WHERE p.user_id = p_user_id;
-
-    RETURN json_build_object(
-        'exam_setting', exam_setting_data,
-        'subjects', COALESCE(subjects_data, '[]'::json),
-        'chapters', COALESCE(chapters_data, '[]'::json),
-        'modules', COALESCE(modules_data, '[]'::json),
-        'progress', COALESCE(progress_data, '[]'::json)
-    );
-END;
+--
+-- Create function to handle new user signup
+--
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, name, role, email)
+  values (new.id, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'role', new.email);
+  return new;
+end;
 $$;
 
+--
+-- Create trigger to call handle_new_user on new user signup
+--
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
 
--- RPC to get dashboard overview data
+
+--
+-- Create exam_settings table
+--
+create table if not exists exam_settings (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid references auth.users on delete cascade not null,
+    exam_name text not null,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+alter table exam_settings enable row level security;
+create policy "Users can manage their own exam settings" on exam_settings for all using (auth.uid() = user_id);
+
+--
+-- Create subjects table
+--
+create table if not exists subjects (
+    id serial primary key,
+    user_id uuid references auth.users on delete cascade not null,
+    name text not null,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    unique(user_id, name)
+);
+alter table subjects enable row level security;
+create policy "Users can manage their own subjects" on subjects for all using (auth.uid() = user_id);
+
+--
+-- Create chapters table
+--
+create table if not exists chapters (
+    id serial primary key,
+    subject_id integer references subjects on delete cascade not null,
+    user_id uuid references auth.users on delete cascade not null,
+    name text not null,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    unique(subject_id, name)
+);
+alter table chapters enable row level security;
+create policy "Users can manage their own chapters" on chapters for all using (auth.uid() = user_id);
+
+--
+-- Create modules table
+--
+create table if not exists modules (
+    id serial primary key,
+    user_id uuid references auth.users on delete cascade not null,
+    name text not null,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    unique(user_id, name)
+);
+alter table modules enable row level security;
+create policy "Users can manage their own modules" on modules for all using (auth.uid() = user_id);
+
+--
+-- Create progress table
+--
+create table if not exists progress (
+    id serial primary key,
+    user_id uuid references auth.users on delete cascade not null,
+    chapter_id integer references chapters on delete cascade not null,
+    module_id integer references modules on delete cascade not null,
+    completed boolean default false not null,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    unique(user_id, chapter_id, module_id)
+);
+alter table progress enable row level security;
+create policy "Users can manage their own progress" on progress for all using (auth.uid() = user_id);
+
+
+--
+-- Create goals table
+--
+create table if not exists goals (
+    id serial primary key,
+    user_id uuid references auth.users on delete cascade not null,
+    goal_text text not null,
+    is_completed boolean default false not null,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    completed_at timestamp with time zone
+);
+alter table goals enable row level security;
+create policy "Users can manage their own goals" on goals for all using (auth.uid() = user_id);
+
+--
+-- Create question_logs table
+--
+create table if not exists question_logs (
+  id serial primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  chapter_id int references chapters on delete cascade not null,
+  total_questions int not null,
+  correct_questions int not null,
+  incorrect_questions int not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+alter table question_logs enable row level security;
+create policy "Users can manage their own question logs" on question_logs for all using (auth.uid() = user_id);
+
+
+--
+-- Create test_categories table
+--
+create table if not exists test_categories (
+    id serial primary key,
+    user_id uuid references auth.users on delete cascade not null,
+    name text not null,
+    unique(user_id, name)
+);
+alter table test_categories enable row level security;
+create policy "Users can manage their own test categories" on test_categories for all using (auth.uid() = user_id);
+
+--
+-- Create test_results table
+--
+create table if not exists test_results (
+  id serial primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  name text not null,
+  category_id int references test_categories on delete set null,
+  test_date date not null,
+  test_type text not null, -- 'full_syllabus', 'partial_syllabus', 'subject_wise', 'chapter_wise'
+  subjects int[], -- Array of subject IDs
+  chapters int[], -- Array of chapter IDs
+  total_marks numeric not null,
+  marks_for_correct numeric not null,
+  negative_marks numeric not null,
+  total_marks_obtained numeric,
+  correct_questions int,
+  incorrect_questions int,
+  unattempted_questions int,
+  status text not null default 'completed', -- 'completed' or 'scheduled'
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+alter table test_results enable row level security;
+create policy "Users can manage their own test results" on test_results for all using (auth.uid() = user_id);
+
+
+--
+-- Create student_keys table
+--
+create table if not exists student_keys (
+  id serial primary key,
+  student_id uuid references auth.users on delete cascade not null unique,
+  secret_key text not null unique,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+alter table student_keys enable row level security;
+create policy "Students can view their own secret key" on student_keys for select using (auth.uid() = student_id);
+
+
+--
+-- Create parent_student_links table
+--
+create table if not exists parent_student_links (
+  id serial primary key,
+  parent_id uuid references auth.users on delete cascade not null,
+  student_id uuid references auth.users on delete cascade not null,
+  unique(parent_id, student_id)
+);
+alter table parent_student_links enable row level security;
+create policy "Parents can manage their own links" on parent_student_links for all using (auth.uid() = parent_id);
+create policy "Students can view who is linked to them" on parent_student_links for select using (auth.uid() = student_id);
+
+-- Add read-only access for linked parents
+create policy "Linked parents can read their student's data" on exam_settings for select
+  using (
+    id in (
+      select user_id from parent_student_links where parent_id = auth.uid()
+    )
+  );
+create policy "Linked parents can read their student's data" on subjects for select
+  using (
+    user_id in (
+      select student_id from parent_student_links where parent_id = auth.uid()
+    )
+  );
+create policy "Linked parents can read their student's data" on chapters for select
+  using (
+    user_id in (
+      select student_id from parent_student_links where parent_id = auth.uid()
+    )
+  );
+create policy "Linked parents can read their student's data" on modules for select
+  using (
+    user_id in (
+      select student_id from parent_student_links where parent_id = auth.uid()
+    )
+  );
+create policy "Linked parents can read their student's data" on progress for select
+  using (
+    user_id in (
+      select student_id from parent_student_links where parent_id = auth.uid()
+    )
+  );
+
+--
+-- RPC to get all progress data for a user
+--
+create or replace function get_user_progress(p_user_id uuid)
+returns json as $$
+declare
+    result json;
+begin
+    select json_build_object(
+        'exam_setting', (select to_json(es.*) from exam_settings es where es.user_id = p_user_id),
+        'subjects', (select json_agg(s.*) from subjects s where s.user_id = p_user_id),
+        'chapters', (select json_agg(c.*) from chapters c where c.user_id = p_user_id),
+        'modules', (select json_agg(m.*) from modules m where m.user_id = p_user_id),
+        'progress', (select json_agg(p.*) from progress p where p.user_id = p_user_id)
+    ) into result;
+    return result;
+end;
+$$ language plpgsql;
+
+
+--
+-- RPC for exam setup
+--
+create or replace function setup_user_exam(
+    p_user_id uuid,
+    p_exam_name text,
+    p_subjects text[],
+    p_modules text[]
+)
+returns void as $$
+declare
+    subject_name text;
+    module_name text;
+begin
+    -- Set exam name
+    insert into exam_settings(user_id, exam_name) values (p_user_id, p_exam_name);
+
+    -- Insert subjects
+    foreach subject_name in array p_subjects
+    loop
+        insert into subjects(user_id, name) values (p_user_id, subject_name);
+    end loop;
+
+    -- Insert modules
+    foreach module_name in array p_modules
+    loop
+        insert into modules(user_id, name) values (p_user_id, module_name);
+    end loop;
+end;
+$$ language plpgsql;
+
+
+--
+-- RPC for student dashboard overview
+--
 CREATE OR REPLACE FUNCTION get_student_dashboard_overview(p_user_id uuid)
 RETURNS json
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    total_modules_count INTEGER;
-    completed_modules_count INTEGER;
-    progress_percent NUMERIC;
-    subject_progress_data json;
-    today_goals_data json;
-    total_questions INTEGER;
-    total_correct INTEGER;
-    total_incorrect INTEGER;
-    last_7_days_data json;
-    total_tests INTEGER;
-    avg_score NUMERIC;
-    highest_score NUMERIC;
-    upcoming_tests_data json;
+    total_modules bigint;
+    completed_modules bigint;
+    progress_percent numeric;
+    subject_progress_json json;
+    today_goals_json json;
+    total_questions_logged_val int;
+    total_correct_questions_val int;
+    total_incorrect_questions_val int;
+    questions_last_7_days_json json;
+    total_tests_completed_val int;
+    avg_test_score_val numeric;
+    highest_test_score_val numeric;
+    upcoming_tests_json json;
     progress_over_time_data json;
     progress_analysis_data json;
 BEGIN
-    -- Syllabus Progress
-    SELECT COUNT(*) INTO total_modules_count FROM chapters c CROSS JOIN modules m WHERE c.user_id = p_user_id AND m.user_id = p_user_id;
-    SELECT COUNT(*) INTO completed_modules_count FROM progress WHERE user_id = p_user_id AND completed = true;
-    progress_percent := CASE WHEN total_modules_count > 0 THEN (completed_modules_count::NUMERIC / total_modules_count) * 100 ELSE 0 END;
-
-    -- Subject-wise Progress
-    SELECT json_agg(sp) INTO subject_progress_data FROM (
+    -- Overall progress percentage
+    SELECT count(*) INTO total_modules FROM chapters c JOIN modules m ON c.user_id = m.user_id WHERE c.user_id = p_user_id;
+    SELECT count(*) INTO completed_modules FROM progress WHERE user_id = p_user_id AND completed = true;
+    progress_percent := CASE WHEN total_modules > 0 THEN (completed_modules::numeric / total_modules) * 100 ELSE 0 END;
+    
+    -- Progress by subject
+    SELECT json_agg(sp) INTO subject_progress_json FROM (
         SELECT 
             s.id as subject_id,
             s.name as subject_name,
-            (COUNT(p.id)::NUMERIC / GREATEST(COUNT(DISTINCT c.id) * (SELECT COUNT(*) FROM modules WHERE user_id = p_user_id), 1)) * 100 as progress_percent
+            CASE 
+                WHEN count(m.id) > 0 THEN (count(p.id)::numeric / count(m.id)) * 100
+                ELSE 0 
+            END as progress_percent
         FROM subjects s
-        LEFT JOIN chapters c ON s.id = c.subject_id
-        LEFT JOIN progress p ON c.id = p.chapter_id AND p.completed = true
-        WHERE s.user_id = p_user_id
-        GROUP BY s.id
+        JOIN chapters c ON s.id = c.subject_id
+        CROSS JOIN modules m
+        LEFT JOIN progress p ON p.chapter_id = c.id AND p.module_id = m.id AND p.completed = true AND p.user_id = p_user_id
+        WHERE s.user_id = p_user_id AND m.user_id = p_user_id
+        GROUP BY s.id, s.name
     ) sp;
 
-    -- Today's Goals
-    SELECT json_agg(g) INTO today_goals_data FROM goals g WHERE g.user_id = p_user_id AND g.created_at >= date_trunc('day', NOW());
+    -- Today's goals
+    SELECT json_agg(g) INTO today_goals_json FROM (
+      SELECT id, goal_text, is_completed, created_at FROM goals WHERE user_id = p_user_id AND created_at >= timezone('utc', now())::date
+    ) g;
 
-    -- Question Log Stats
+    -- Question log stats
     SELECT 
         COALESCE(SUM(total_questions), 0),
         COALESCE(SUM(correct_questions), 0),
         COALESCE(SUM(incorrect_questions), 0)
-    INTO total_questions, total_correct, total_incorrect
-    FROM question_logs
-    WHERE user_id = p_user_id;
+    INTO 
+        total_questions_logged_val,
+        total_correct_questions_val,
+        total_incorrect_questions_val
+    FROM question_logs WHERE user_id = p_user_id;
 
-    -- Questions last 7 days
-    SELECT json_agg(d) INTO last_7_days_data FROM (
-        SELECT to_char(date_series, 'YYYY-MM-DD') as date, COALESCE(q.count, 0) as count
-        FROM generate_series(NOW() - interval '6 days', NOW(), '1 day') as date_series
-        LEFT JOIN (
-            SELECT date_trunc('day', created_at) as day, SUM(total_questions) as count
-            FROM question_logs
-            WHERE user_id = p_user_id AND created_at >= NOW() - interval '6 days'
-            GROUP BY day
-        ) q ON date_trunc('day', date_series) = q.day
-    ) d;
+    -- Questions logged in the last 7 days for chart
+    SELECT json_agg(q) INTO questions_last_7_days_json FROM (
+        SELECT date_trunc('day', created_at)::date as date, SUM(total_questions)::int as count
+        FROM question_logs
+        WHERE user_id = p_user_id AND created_at >= timezone('utc', now()) - interval '7 days'
+        GROUP BY 1
+        ORDER BY 1
+    ) q;
 
-    -- Test Performance
+    -- Test stats
     SELECT 
-        COUNT(*),
-        COALESCE(AVG((total_marks_obtained / total_marks) * 100), 0),
-        COALESCE(MAX((total_marks_obtained / total_marks) * 100), 0)
-    INTO total_tests, avg_score, highest_score
-    FROM test_results
-    WHERE user_id = p_user_id AND status = 'completed';
+        COALESCE(count(*), 0), 
+        COALESCE(avg((total_marks_obtained / total_marks) * 100), 0), 
+        COALESCE(max((total_marks_obtained / total_marks) * 100), 0)
+    INTO
+        total_tests_completed_val,
+        avg_test_score_val,
+        highest_test_score_val
+    FROM test_results WHERE user_id = p_user_id and status = 'completed';
 
-    -- Upcoming Tests
-    SELECT json_agg(t) INTO upcoming_tests_data FROM (
-        SELECT id, name, test_date 
-        FROM test_results 
-        WHERE user_id = p_user_id AND test_date >= NOW() AND status = 'scheduled'
-        ORDER BY test_date ASC
-        LIMIT 5
+    -- Upcoming tests
+    SELECT json_agg(t) INTO upcoming_tests_json FROM (
+      SELECT id, name, test_date FROM test_results 
+      WHERE user_id = p_user_id AND test_date >= timezone('utc', now())::date AND status = 'scheduled'
+      ORDER BY test_date ASC
+      LIMIT 5
     ) t;
-    
-    -- Progress over Time
-    WITH subject_names AS (
-        SELECT name FROM subjects WHERE user_id = p_user_id
+
+    -- Progress over time data
+    WITH daily_progress AS (
+        SELECT 
+            p.created_at::date as date,
+            c.subject_id,
+            COUNT(*) as completed_count
+        FROM progress p
+        JOIN chapters c on p.chapter_id = c.id
+        WHERE p.user_id = p_user_id AND p.completed = true
+        GROUP BY 1, 2
+    ),
+    cumulative_progress AS (
+        SELECT 
+            date,
+            subject_id,
+            SUM(completed_count) OVER (PARTITION BY subject_id ORDER BY date) as cumulative_completed
+        FROM daily_progress
+    ),
+    subject_total_modules AS (
+        SELECT 
+            s.id as subject_id, 
+            s.name as subject_name,
+            (SELECT COUNT(*) FROM chapters c WHERE c.subject_id = s.id) * 
+            (SELECT COUNT(*) FROM modules m WHERE m.user_id = s.user_id) as total_subject_modules
+        FROM subjects s
+        WHERE s.user_id = p_user_id
     )
     SELECT json_build_object(
         'chartData', (
-            SELECT json_agg(chart_points)
-            FROM (
-                SELECT
-                    p.created_at::date::text AS date,
-                    json_object_agg(s.name, p_agg.progress_percent) AS subjects
-                FROM
-                    progress p
-                JOIN chapters c ON p.chapter_id = c.id
-                JOIN subjects s ON c.subject_id = s.id
-                CROSS JOIN LATERAL (
-                    SELECT
-                        (COUNT(CASE WHEN prog.completed THEN 1 END)::decimal / GREATEST(COUNT(prog.id), 1)) * 100 AS progress_percent
-                    FROM
-                        progress prog
-                    WHERE
-                        prog.user_id = p_user_id AND prog.created_at <= p.created_at AND prog.chapter_id IN (SELECT id FROM chapters WHERE subject_id = s.id)
-                ) p_agg
-                WHERE p.user_id = p_user_id AND p.completed = true
-                GROUP BY p.created_at::date, s.name
-                ORDER BY p.created_at::date
-            ) chart_points
+            SELECT json_agg(json_build_object(
+                'date', cp.date,
+                'subjects', (
+                    SELECT json_object_agg(stm.subject_name, (cp.cumulative_completed * 100.0 / stm.total_subject_modules))
+                    FROM subject_total_modules stm
+                    WHERE stm.subject_id = cp.subject_id
+                )
+            ))
+            FROM cumulative_progress cp
         ),
-        'subjectNames', (SELECT json_agg(name) FROM subject_names)
+        'subjectNames', (SELECT json_agg(name) FROM subjects WHERE user_id = p_user_id)
     ) INTO progress_over_time_data;
 
-    -- Progress analysis
+    -- Progress analysis data
     SELECT json_build_object(
         'subjects', (
-            SELECT json_agg(s_data)
-            FROM (
-                SELECT
-                    s.id,
-                    s.name,
-                    (SELECT COUNT(*) FROM modules WHERE user_id = p_user_id) * (SELECT COUNT(*) FROM chapters WHERE subject_id = s.id AND user_id = p_user_id) as total_modules,
-                    (SELECT COUNT(*) FROM progress p JOIN chapters c ON p.chapter_id = c.id WHERE p.user_id = p_user_id AND c.subject_id = s.id AND p.completed = true) as completed_modules,
-                    (
-                        SELECT json_agg(c_data)
-                        FROM (
-                            SELECT
-                                c.id,
-                                c.name,
-                                (SELECT json_agg(m.name) FROM modules m JOIN progress p ON m.id = p.module_id WHERE p.user_id = p_user_id AND p.chapter_id = c.id AND p.completed = true) as completed_modules
-                            FROM chapters c
-                            WHERE c.subject_id = s.id AND c.user_id = p_user_id
-                        ) c_data
-                    ) as chapters
-                FROM subjects s
-                WHERE s.user_id = p_user_id
-            ) s_data
+            SELECT json_agg(json_build_object(
+                'id', s.id,
+                'name', s.name,
+                'total_modules', (SELECT COUNT(*) FROM chapters c2 WHERE c2.subject_id = s.id) * (SELECT COUNT(*) FROM modules m2 WHERE m2.user_id = p_user_id),
+                'completed_modules', (
+                    SELECT COUNT(*)
+                    FROM progress p
+                    JOIN chapters c3 ON p.chapter_id = c3.id
+                    WHERE p.user_id = p_user_id AND c3.subject_id = s.id AND p.completed = true
+                ),
+                'chapters', (
+                    SELECT json_agg(json_build_object(
+                        'id', ch.id,
+                        'name', ch.name,
+                        'completed_modules', (
+                            SELECT json_agg(m.name)
+                            FROM progress pr
+                            JOIN modules m ON pr.module_id = m.id
+                            WHERE pr.chapter_id = ch.id AND pr.completed = true
+                        )
+                    ))
+                    FROM chapters ch
+                    WHERE ch.subject_id = s.id
+                )
+            ))
+            FROM subjects s
+            WHERE s.user_id = p_user_id
         )
     ) INTO progress_analysis_data;
 
-
     RETURN json_build_object(
         'progress_percent', progress_percent,
-        'subject_progress', subject_progress_data,
-        'today_goals', today_goals_data,
-        'total_questions_logged', total_questions,
-        'total_correct_questions', total_correct,
-        'total_incorrect_questions', total_incorrect,
-        'questions_last_7_days', last_7_days_data,
-        'total_tests_completed', total_tests,
-        'avg_test_score', avg_score,
-        'highest_test_score', highest_score,
-        'upcoming_tests', upcoming_tests_data,
+        'subject_progress', subject_progress_json,
+        'today_goals_set', (SELECT COUNT(*) FROM goals WHERE user_id = p_user_id AND created_at >= timezone('utc', now())::date),
+        'today_goals_completed', (SELECT COUNT(*) FROM goals WHERE user_id = p_user_id AND created_at >= timezone('utc', now())::date AND is_completed = true),
+        'today_goals', today_goals_json,
+        'total_questions_logged', total_questions_logged_val,
+        'total_correct_questions', total_correct_questions_val,
+        'total_incorrect_questions', total_incorrect_questions_val,
+        'questions_last_7_days', questions_last_7_days_json,
+        'total_tests_completed', total_tests_completed_val,
+        'avg_test_score', avg_test_score_val,
+        'highest_test_score', highest_test_score_val,
+        'upcoming_tests', upcoming_tests_json,
         'progress_over_time', progress_over_time_data,
         'progress_analysis', progress_analysis_data
     );
@@ -388,272 +501,194 @@ END;
 $$;
 
 
--- Function for student analysis data
+-- RPC for goal analytics
+create or replace function get_goal_analytics_data(p_user_id uuid)
+returns json as $$
+begin
+    return (
+        select json_build_object(
+            'all_goals', (select json_agg(g.*) from goals g where g.user_id = p_user_id)
+        )
+    );
+end;
+$$ language plpgsql security definer;
+
+
+-- RPC for question analytics
+create or replace function get_question_analytics_data(p_user_id uuid)
+returns json as $$
+begin
+    return (
+        select json_build_object(
+            'subjects', (select json_agg(s.*) from subjects s where s.user_id = p_user_id),
+            'chapters', (select json_agg(c.*) from chapters c where c.user_id = p_user_id),
+            'logs', (select json_agg(ql.*) from question_logs ql where ql.user_id = p_user_id),
+            'categories', (select json_agg(tc.*) from test_categories tc where tc.user_id = p_user_id),
+            'tests', (select json_agg(tr.*) from test_results tr where tr.user_id = p_user_id and tr.status = 'completed')
+        )
+    );
+end;
+$$ language plpgsql security definer;
+
+-- RPC for test analytics
+create or replace function get_test_analytics_data(p_user_id uuid)
+returns json as $$
+begin
+    return (
+        select json_build_object(
+            'subjects', (select json_agg(s.*) from subjects s where s.user_id = p_user_id),
+            'chapters', (select json_agg(c.*) from chapters c where c.user_id = p_user_id),
+            'tests', (select json_agg(tr.*) from test_results tr where tr.user_id = p_user_id),
+            'categories', (select json_agg(tc.*) from test_categories tc where tc.user_id = p_user_id)
+        )
+    );
+end;
+$$ language plpgsql security definer;
+
+-- RPC for parent to link student
+create or replace function link_student_by_key(p_parent_id uuid, p_secret_key text)
+returns void as $$
+declare
+    v_student_id uuid;
+begin
+    select student_id into v_student_id from student_keys where secret_key = p_secret_key;
+
+    if v_student_id is null then
+        raise exception 'Invalid secret key';
+    end if;
+
+    if exists (select 1 from parent_student_links where parent_id = p_parent_id and student_id = v_student_id) then
+        return; -- Link already exists
+    end if;
+
+    insert into parent_student_links (parent_id, student_id) values (p_parent_id, v_student_id);
+end;
+$$ language plpgsql;
+
+
+-- RPC for parent to get linked students
+create or replace function get_linked_students(p_parent_id uuid)
+returns table (id uuid, name text) as $$
+begin
+    return query
+    select p.id, p.name from profiles p
+    join parent_student_links l on p.id = l.student_id
+    where l.parent_id = p_parent_id;
+end;
+$$ language plpgsql;
+
+
+-- RPC to create a secret key for a student if it doesn't exist
+create or replace function create_student_key_if_not_exists(p_student_id uuid)
+returns text as $$
+declare
+    v_key text;
+begin
+    select secret_key into v_key from student_keys where student_id = p_student_id;
+    if v_key is null then
+        v_key := extensions.uuid_generate_v4()::text;
+        insert into student_keys (student_id, secret_key) values (p_student_id, v_key);
+    end if;
+    return v_key;
+end;
+$$ language plpgsql;
+
+-- RPC to reset a student's secret key
+create or replace function reset_student_key(p_user_id uuid)
+returns void as $$
+begin
+    update student_keys
+    set secret_key = extensions.uuid_generate_v4()::text
+    where student_id = p_user_id;
+end;
+$$ language plpgsql security definer;
+
+-- RPC to update a test result
+create or replace function update_test_result(
+    p_test_id int,
+    p_name text,
+    p_category_id int,
+    p_test_date timestamptz,
+    p_total_marks numeric,
+    p_marks_for_correct numeric,
+    p_negative_marks numeric,
+    p_correct_questions int,
+    p_incorrect_questions int,
+    p_unattempted_questions int,
+    p_status text
+)
+returns void as $$
+declare
+  v_total_marks_obtained numeric;
+begin
+  -- Calculate total marks obtained only if completing the test
+  if p_status = 'completed' then
+    v_total_marks_obtained := (p_correct_questions * p_marks_for_correct) - (p_incorrect_questions * p_negative_marks);
+  else
+    select total_marks_obtained into v_total_marks_obtained from test_results where id = p_test_id;
+  end if;
+
+  update test_results
+  set
+    name = p_name,
+    category_id = p_category_id,
+    test_date = p_test_date,
+    total_marks = p_total_marks,
+    marks_for_correct = p_marks_for_correct,
+    negative_marks = p_negative_marks,
+    correct_questions = p_correct_questions,
+    incorrect_questions = p_incorrect_questions,
+    unattempted_questions = p_unattempted_questions,
+    total_marks_obtained = v_total_marks_obtained,
+    status = p_status
+  where id = p_test_id;
+end;
+$$ language plpgsql;
+
+
 CREATE OR REPLACE FUNCTION get_student_analysis_data(p_user_id uuid)
 RETURNS json
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    analysis_data json;
+    strengths_json json;
+    weaknesses_json json;
 BEGIN
-    SELECT json_build_object(
-        'strengths', (
-            SELECT json_agg(strengths)
-            FROM (
-                SELECT c.name as chapter_name, s.name as subject_name, (SUM(ql.correct_questions)::decimal / SUM(ql.total_questions)) * 100 as accuracy
-                FROM question_logs ql
-                JOIN chapters c ON ql.chapter_id = c.id
-                JOIN subjects s ON c.subject_id = s.id
-                WHERE ql.user_id = p_user_id
-                GROUP BY c.id, s.id
-                HAVING (SUM(ql.correct_questions)::decimal / SUM(ql.total_questions)) >= 0.8
-                ORDER BY accuracy DESC
-                LIMIT 3
-            ) strengths
-        ),
-        'weaknesses', (
-            SELECT json_agg(weaknesses)
-            FROM (
-                SELECT c.name as chapter_name, s.name as subject_name, (SUM(ql.correct_questions)::decimal / SUM(ql.total_questions)) * 100 as accuracy
-                FROM question_logs ql
-                JOIN chapters c ON ql.chapter_id = c.id
-                JOIN subjects s ON c.subject_id = s.id
-                WHERE ql.user_id = p_user_id
-                GROUP BY c.id, s.id
-                HAVING (SUM(ql.correct_questions)::decimal / SUM(ql.total_questions)) < 0.6
-                ORDER BY accuracy ASC
-                LIMIT 3
-            ) weaknesses
-        )
-    ) INTO analysis_data;
+    -- Strengths: Chapters with >= 80% accuracy
+    SELECT json_agg(s) INTO strengths_json FROM (
+        SELECT 
+            c.name as chapter_name,
+            sub.name as subject_name,
+            (SUM(ql.correct_questions)::numeric / SUM(ql.total_questions)) * 100 as accuracy
+        FROM question_logs ql
+        JOIN chapters c ON ql.chapter_id = c.id
+        JOIN subjects sub ON c.subject_id = sub.id
+        WHERE ql.user_id = p_user_id
+        GROUP BY c.id, sub.id
+        HAVING SUM(ql.total_questions) > 0 AND (SUM(ql.correct_questions)::numeric / SUM(ql.total_questions)) >= 0.8
+        ORDER BY accuracy DESC
+        LIMIT 5
+    ) s;
 
-    RETURN analysis_data;
-END;
-$$;
+    -- Weaknesses: Chapters with < 60% accuracy
+    SELECT json_agg(w) INTO weaknesses_json FROM (
+        SELECT 
+            c.name as chapter_name,
+            sub.name as subject_name,
+            (SUM(ql.correct_questions)::numeric / SUM(ql.total_questions)) * 100 as accuracy
+        FROM question_logs ql
+        JOIN chapters c ON ql.chapter_id = c.id
+        JOIN subjects sub ON c.subject_id = sub.id
+        WHERE ql.user_id = p_user_id
+        GROUP BY c.id, sub.id
+        HAVING SUM(ql.total_questions) > 0 AND (SUM(ql.correct_questions)::numeric / SUM(ql.total_questions)) < 0.6
+        ORDER BY accuracy ASC
+        LIMIT 5
+    ) w;
 
-
--- Function to get goal analytics
-CREATE OR REPLACE FUNCTION get_goal_analytics_data(p_user_id uuid)
-RETURNS json
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RETURN (
-        SELECT json_build_object(
-            'all_goals', json_agg(g)
-        )
-        FROM goals g
-        WHERE g.user_id = p_user_id
+    RETURN json_build_object(
+        'strengths', strengths_json,
+        'weaknesses', weaknesses_json
     );
-END;
-$$;
-
-
--- Function for question analytics page
-CREATE OR REPLACE FUNCTION get_question_analytics_data(p_user_id uuid)
-RETURNS json
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RETURN (
-        SELECT json_build_object(
-            'subjects', (SELECT json_agg(s) FROM subjects s WHERE s.user_id = p_user_id),
-            'chapters', (SELECT json_agg(c) FROM chapters c WHERE c.user_id = p_user_id),
-            'logs', (SELECT json_agg(ql) FROM question_logs ql WHERE ql.user_id = p_user_id),
-            'categories', (SELECT json_agg(tc) FROM test_categories tc WHERE tc.user_id = p_user_id),
-            'tests', (SELECT json_agg(tr) FROM test_results tr WHERE tr.user_id = p_user_id AND tr.status = 'completed')
-        )
-    );
-END;
-$$;
-
--- Function for test analytics page
-CREATE OR REPLACE FUNCTION get_test_analytics_data(p_user_id uuid)
-RETURNS json
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RETURN (
-        SELECT json_build_object(
-            'subjects', (SELECT json_agg(s) FROM subjects s WHERE s.user_id = p_user_id),
-            'chapters', (SELECT json_agg(c) FROM chapters c WHERE c.user_id = p_user_id),
-            'tests', (SELECT json_agg(tr) FROM test_results tr WHERE tr.user_id = p_user_id),
-            'categories', (SELECT json_agg(tc) FROM test_categories tc WHERE tc.user_id = p_user_id)
-        )
-    );
-END;
-$$;
-
-
--- Function to set up a user's exam, subjects, chapters, and modules
-CREATE OR REPLACE FUNCTION setup_user_exam(
-    p_user_id uuid,
-    p_exam_name text,
-    p_subjects text[],
-    p_modules text[]
-)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    subject_name text;
-    module_name text;
-BEGIN
-    -- Insert exam setting
-    INSERT INTO exam_settings (id, exam_name) VALUES (p_user_id, p_exam_name);
-
-    -- Insert subjects
-    FOREACH subject_name IN ARRAY p_subjects
-    LOOP
-        INSERT INTO subjects (user_id, name) VALUES (p_user_id, subject_name);
-    END LOOP;
-
-    -- Insert modules
-    FOREACH module_name IN ARRAY p_modules
-    LOOP
-        INSERT INTO modules (user_id, name) VALUES (p_user_id, module_name);
-    END LOOP;
-END;
-$$;
-
-
-CREATE OR REPLACE FUNCTION update_test_result(
-    p_test_id integer,
-    p_name text,
-    p_category_id integer,
-    p_test_date timestamp with time zone,
-    p_total_marks numeric,
-    p_marks_for_correct numeric,
-    p_negative_marks numeric,
-    p_correct_questions integer,
-    p_incorrect_questions integer,
-    p_unattempted_questions integer,
-    p_status text
-)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    calculated_score numeric;
-BEGIN
-    -- Calculate score only if we are moving to 'completed' status
-    IF p_status = 'completed' THEN
-        calculated_score := (p_correct_questions * p_marks_for_correct) - (p_incorrect_questions * p_negative_marks);
-    ELSE
-        -- If just updating details of a scheduled test, we don't calculate score
-        SELECT total_marks_obtained INTO calculated_score FROM test_results WHERE id = p_test_id;
-    END IF;
-
-    UPDATE test_results
-    SET
-        name = p_name,
-        category_id = p_category_id,
-        test_date = p_test_date,
-        total_marks = p_total_marks,
-        marks_for_correct = p_marks_for_correct,
-        negative_marks = p_negative_marks,
-        correct_questions = p_correct_questions,
-        incorrect_questions = p_incorrect_questions,
-        unattempted_questions = p_unattempted_questions,
-        total_marks_obtained = calculated_score,
-        status = p_status
-    WHERE id = p_test_id AND user_id = auth.uid();
-END;
-$$;
-
-
--- Function to create a secret key for a student if it doesn't exist
-CREATE OR REPLACE FUNCTION create_student_key_if_not_exists(p_student_id uuid)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    existing_key text;
-    new_key text;
-BEGIN
-    -- Check if a key already exists
-    SELECT secret_key INTO existing_key FROM student_secret_keys WHERE id = p_student_id;
-    IF existing_key IS NOT NULL THEN
-        RETURN existing_key;
-    END IF;
-
-    -- Generate a new key
-    new_key := extensions.uuid_generate_v4()::text;
-
-    -- Insert the new key
-    INSERT INTO student_secret_keys (id, secret_key)
-    VALUES (p_student_id, new_key);
-
-    RETURN new_key;
-END;
-$$;
-
--- Function to reset a student's secret key
-CREATE OR REPLACE FUNCTION reset_student_key(p_user_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    new_key text;
-BEGIN
-    IF auth.uid() != p_user_id THEN
-        RAISE EXCEPTION 'Unauthorized';
-    END IF;
-    
-    new_key := extensions.uuid_generate_v4()::text;
-
-    -- Delete old key and links
-    DELETE FROM parent_student_links WHERE student_id = p_user_id;
-
-    -- Upsert the new key
-    INSERT INTO student_secret_keys (id, secret_key)
-    VALUES (p_user_id, new_key)
-    ON CONFLICT (id) DO UPDATE
-    SET secret_key = new_key;
-END;
-$$;
-
-
--- Function for a parent to link a student using a secret key
-CREATE OR REPLACE FUNCTION link_student_by_key(p_parent_id uuid, p_secret_key text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    student_profile record;
-BEGIN
-    -- Find the student by secret key
-    SELECT p.id, p.role INTO student_profile
-    FROM profiles p
-    JOIN student_secret_keys ssk ON p.id = ssk.id
-    WHERE ssk.secret_key = p_secret_key;
-
-    -- Check if student exists and has the 'student' role
-    IF student_profile IS NULL OR student_profile.role != 'student' THEN
-        RAISE EXCEPTION 'Invalid secret key or user is not a student.';
-    END IF;
-
-    -- Insert the link
-    INSERT INTO parent_student_links (parent_id, student_id)
-    VALUES (p_parent_id, student_profile.id)
-    ON CONFLICT (parent_id, student_id) DO NOTHING;
-END;
-$$;
-
-
--- Function for a parent to get linked students
-CREATE OR REPLACE FUNCTION get_linked_students(p_parent_id uuid)
-RETURNS TABLE(id uuid, name text)
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RETURN QUERY
-    SELECT p.id, p.name
-    FROM profiles p
-    JOIN parent_student_links l ON p.id = l.student_id
-    WHERE l.parent_id = p_parent_id;
 END;
 $$;
