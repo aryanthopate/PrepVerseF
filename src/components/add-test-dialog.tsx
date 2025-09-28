@@ -569,21 +569,22 @@ function MultiSelect({ options, selected, setSelected, placeholder }: MultiSelec
             <CommandEmpty>No items found.</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  onSelect={() => {
-                    handleSelect(option.value);
-                  }}
-                  value={option.label}
-                >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      selected.includes(option.value) ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  {option.label}
-                </CommandItem>
+                <div key={option.value} onClick={() => handleSelect(option.value)} className="cursor-pointer">
+                  <CommandItem
+                    onSelect={() => {
+                      // This onSelect is for keyboard navigation, but we'll primarily use the div's onClick
+                    }}
+                    value={option.label}
+                  >
+                    <Check
+                      className={cn(
+                        "mr-2 h-4 w-4",
+                        selected.includes(option.value) ? "opacity-100" : "opacity-0"
+                      )}
+                    />
+                    {option.label}
+                  </CommandItem>
+                </div>
               ))}
             </CommandGroup>
           </CommandList>
