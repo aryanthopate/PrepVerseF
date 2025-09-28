@@ -20,7 +20,7 @@ This guide will walk you through deploying your Next.js application using GitHub
 
 ### Step 1: Push Your Code to a GitHub Repository
 
-First, you need to get your project code into a repository on GitHub.
+First, you need to get your project code into a repository on GitHub. This is the best way to back up your application code.
 
 1.  **Create a new repository on GitHub:**
     *   Go to [GitHub](https://github.com) and click the "**+**" icon in the top-right corner, then select "**New repository**".
@@ -82,3 +82,25 @@ With your code on GitHub, deploying to Vercel is straightforward.
     *   Vercel will now build and deploy your application. You'll see the build logs in real-time. Once it's done, you'll get a URL to your live site.
 
 That's it! Your application will now be live on Vercel. Every time you push a new commit to your `main` branch on GitHub, Vercel will automatically redeploy the changes for you.
+
+---
+
+## Backing Up Your Supabase Database
+
+It's crucial to regularly back up your database. Here’s how you can do it with Supabase.
+
+### 1. Database Schema (Structure)
+
+Your database schema (tables, functions, policies) is defined in the `database.sql.backup` file in this project. You can use this file to restore your database structure on a new Supabase project if needed.
+
+### 2. Database Data
+
+Supabase allows you to back up your project's data.
+
+1.  Go to your project's dashboard on [Supabase](https://app.supabase.com).
+2.  In the left sidebar, go to **Project Settings** (the gear icon).
+3.  Select **Backups** from the settings menu.
+4.  You can view and restore from scheduled daily backups (on paid plans) or create a new manual backup by clicking "**Create new backup**".
+5.  You can also download a backup to store it locally.
+
+Regularly downloading a backup of your data is a great way to ensure you never lose your users' information.
