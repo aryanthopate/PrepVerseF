@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
@@ -48,50 +49,58 @@ export interface ProgressData {
     progress: Progress[];
 }
 
+async function fetchProgressData(userId: string): Promise<ProgressData | null> {
+    const { data: progressData, error: rpcError } = await supabase.rpc('get_user_progress', { p_user_id: userId });
+
+    if (rpcError) {
+        throw rpcError;
+    }
+    
+    return progressData as ProgressData | null;
+}
+
 export function useProgressData(userId: string | undefined) {
     const [data, setData] = useState<ProgressData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [trigger, setTrigger] = useState(0);
 
-    const refetch = useCallback(() => {
-        setTrigger(t => t + 1);
-    }, []);
+    const fetchData = useCallback(async () => {
+        if (!userId) {
+            setLoading(false);
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            const progressData = await fetchProgressData(userId);
+            setData(progressData);
+        } catch (err: any) {
+            console.error("Error fetching progress data:", err);
+            setError(err.message || "An unknown error occurred.");
+            setData(null);
+        } finally {
+            setLoading(false);
+        }
+    }, [userId]);
+
+    const refetch = useCallback(async () => {
+        if (!userId) return null;
+        try {
+             const progressData = await fetchProgressData(userId);
+             setData(progressData);
+             return progressData;
+        } catch (err: any) {
+            console.error("Error refetching progress data:", err);
+            setError(err.message || "An unknown error occurred.");
+            return null;
+        }
+    }, [userId]);
 
     useEffect(() => {
-        const fetchData = async () => {
-            if (!userId) {
-                setLoading(false);
-                return;
-            }
-
-            setLoading(true);
-            setError(null);
-
-            try {
-                const { data: progressData, error: rpcError } = await supabase.rpc('get_user_progress', { p_user_id: userId });
-
-                if (rpcError) {
-                    throw rpcError;
-                }
-                
-                if (progressData) {
-                  setData(progressData as ProgressData);
-                } else {
-                  setData(null);
-                }
-
-            } catch (err: any) {
-                console.error("Error fetching progress data:", err);
-                setError(err.message || "An unknown error occurred.");
-                setData(null);
-            } finally {
-                setLoading(false);
-            }
-        };
-        
         fetchData();
-    }, [userId, trigger]);
+    }, [fetchData]);
 
-    return { data, loading, error, refetch };
+    return { data, loading, error, setData, refetch };
 }
