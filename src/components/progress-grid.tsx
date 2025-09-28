@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -114,29 +113,35 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     
     // Optimistic UI update
     setData(currentData => {
-      if (!currentData) return null;
-  
-      let progressFound = false;
-      const updatedProgress = currentData.progress.map(p => {
-        if (p.chapter_id === chapterId && p.module_id === moduleId) {
-          progressFound = true;
-          return { ...p, completed: newCompletedState };
-        }
-        return p;
-      });
-  
-      if (!progressFound) {
-        updatedProgress.push({
-          id: Date.now(), // Temporary ID
-          user_id: user.id,
-          chapter_id: chapterId,
-          module_id: moduleId,
-          completed: newCompletedState,
-          created_at: new Date().toISOString()
+        if (!currentData) return null;
+        
+        let progressFound = false;
+        const updatedProgress = currentData.progress.map(p => {
+            if (p.chapter_id === chapterId && p.module_id === moduleId) {
+                progressFound = true;
+                return { ...p, completed: newCompletedState };
+            }
+            return p;
         });
-      }
-  
-      return { ...currentData, progress: updatedProgress };
+
+        if (!progressFound) {
+            // This is the first time this checkbox is being ticked
+            // Create a new progress object and add it to the array
+            const newProgressItem = {
+                id: Date.now(), // Temporary ID, will be replaced on refetch
+                user_id: user.id,
+                chapter_id: chapterId,
+                module_id: moduleId,
+                completed: newCompletedState,
+                created_at: new Date().toISOString()
+            };
+            return {
+                ...currentData,
+                progress: [...updatedProgress, newProgressItem]
+            };
+        }
+
+        return { ...currentData, progress: updatedProgress };
     });
   
     const { error } = await supabase.from('progress').upsert({
@@ -150,10 +155,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
       onDataChange(); // Revert on error
     } else {
-      // Small optimization: only refetch if we created a new progress item, to get the real ID
-      if (!currentState) {
-          onDataChange();
-      }
+      // Refetch data to get the real ID and ensure consistency
+      onDataChange();
     }
   };
 
@@ -519,5 +522,3 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     </Card>
   );
 }
-
-    
