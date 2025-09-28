@@ -139,6 +139,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     await supabase.auth.signOut();
+    router.push('/login');
   };
 
   const linkStudent = async (secretKey: string) => {
