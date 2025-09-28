@@ -43,7 +43,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
         const { data: profile } = await supabase
         .from('profiles')
-        .select('id, name, role, avatar_url')
+        .select('id, name, role, avatar_url, email')
         .eq('id', sessionUser.id)
         .single();
         
@@ -54,7 +54,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             name: profile.name,
             role: profile.role,
             photoURL: profile.avatar_url,
-            email: sessionUser.email,
+            email: profile.email || sessionUser.email,
         };
         setUser(fullUser);
         return fullUser;
@@ -83,6 +83,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           router.push('/login');
         } else if (session?.user){
           await fetchUserProfile(session.user);
+        } else {
+           setUser(null);
         }
         setLoading(false);
       }
@@ -127,6 +129,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             data: {
                 full_name: `${firstName} ${lastName}`,
                 role: role,
+                email: email, // Pass email in metadata
             }
         }
     });
