@@ -809,5 +809,3 @@ begin
   return analysis_data;
 end;
 $$ language plpgsql;
-
-    

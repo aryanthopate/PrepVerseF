@@ -1,4 +1,3 @@
-
 # PrepVerse: Academic Analytics Platform
 
 PrepVerse is a modern, data-driven platform designed to help students and parents track academic progress, set goals, and gain insights into their learning journey.
