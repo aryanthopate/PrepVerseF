@@ -1,3 +1,4 @@
+-- This script can be used to set up the database from scratch.
 
 -- ----------------------------
 --  Create `profiles` table
@@ -13,26 +14,29 @@ create table if not exists
     constraint profiles_id_fkey foreign key (id) references auth.users (id) on delete cascade
   );
 
-
 -- ----------------------------
 --  Enable RLS for `profiles`
 -- ----------------------------
 alter table public.profiles enable row level security;
 
 -- ----------------------------
---  Create policies for `profiles`
+--  Drop old policies for `profiles`
 -- ----------------------------
 drop policy if exists "Public profiles are viewable by everyone." on public.profiles;
+drop policy if exists "Users can insert their own profile." on public.profiles;
+drop policy if exists "Users can update own profile." on public.profiles;
+
+-- ----------------------------
+--  Create policies for `profiles`
+-- ----------------------------
 create policy "Public profiles are viewable by everyone." on public.profiles for
 select
   using (true);
 
-drop policy if exists "Users can insert their own profile." on public.profiles;
 create policy "Users can insert their own profile." on public.profiles for
 insert
   with check (auth.uid () = id);
 
-drop policy if exists "Users can update own profile." on public.profiles;
 create policy "Users can update own profile." on public.profiles for
 update
   using (auth.uid () = id);
@@ -52,16 +56,20 @@ create table if not exists
     constraint student_keys_student_id_fkey foreign key (student_id) references public.profiles (id) on delete cascade
   );
 
-
 -- ----------------------------
 --  Enable RLS for `student_keys`
 -- ----------------------------
 alter table public.student_keys enable row level security;
 
 -- ----------------------------
---  Create policies for `student_keys`
+--  Drop old policies for `student_keys`
 -- ----------------------------
 drop policy if exists "Students can view their own secret key." on public.student_keys;
+
+
+-- ----------------------------
+--  Create policies for `student_keys`
+-- ----------------------------
 create policy "Students can view their own secret key." on public.student_keys for
 select
   using (auth.uid () = student_id);
@@ -87,9 +95,13 @@ create table if not exists
 alter table public.parent_student_links enable row level security;
 
 -- ----------------------------
---  Create policies for `parent_student_links`
+--  Drop old policies for `parent_student_links`
 -- ----------------------------
 drop policy if exists "Parents can view their own links." on public.parent_student_links;
+
+-- ----------------------------
+--  Create policies for `parent_student_links`
+-- ----------------------------
 create policy "Parents can view their own links." on public.parent_student_links for
 select
   using (auth.uid () = parent_id);
@@ -104,27 +116,33 @@ values
 on conflict (id) do nothing;
 
 
+-- ----------------------------
+--  Drop old policies for `avatars`
+-- ----------------------------
 drop policy if exists "Avatar images are publicly accessible." on storage.objects;
+drop policy if exists "Anyone can upload an avatar." on storage.objects;
+drop policy if exists "Users can update their own avatars." on storage.objects;
+drop policy if exists "Users can delete their own avatars." on storage.objects;
+
+-- ----------------------------
+--  Create policies for `avatars`
+-- ----------------------------
 create policy "Avatar images are publicly accessible." on storage.objects for
 select
   using (bucket_id = 'avatars');
 
-drop policy if exists "Anyone can upload an avatar." on storage.objects;
 create policy "Anyone can upload an avatar." on storage.objects for
 insert
   with check (bucket_id = 'avatars');
 
-drop policy if exists "Users can update their own avatars." on storage.objects;
 create policy "Users can update their own avatars." on storage.objects for
 update
   using (auth.uid () = owner)
   with check (bucket_id = 'avatars');
 
-drop policy if exists "Users can delete their own avatars." on storage.objects;
 create policy "Users can delete their own avatars." on storage.objects for
 delete
   using (auth.uid () = owner);
-
 
 -- ----------------------------
 --  Create `exam_settings` table
@@ -142,11 +160,12 @@ create table if not exists
 alter table public.exam_settings enable row level security;
 
 drop policy if exists "Users can view their own exam settings." on public.exam_settings;
+drop policy if exists "Users can insert their own exam settings." on public.exam_settings;
+
 create policy "Users can view their own exam settings." on public.exam_settings for
 select
   using (auth.uid () = user_id);
 
-drop policy if exists "Users can insert their own exam settings." on public.exam_settings;
 create policy "Users can insert their own exam settings." on public.exam_settings for
 insert
   with check (auth.uid () = user_id);
@@ -251,8 +270,16 @@ create table if not exists
 
 alter table public.goals enable row level security;
 
+-- Drop old policies first to prevent "already exists" errors
+drop policy if exists "Users can view their own goals." on public.goals;
+drop policy if exists "Users can insert their own goals." on public.goals;
+drop policy if exists "Users can update their own goals." on public.goals;
+drop policy if exists "Users can delete their own goals." on public.goals;
 drop policy if exists "Users can manage their own goals." on public.goals;
+
+-- Correct policy that allows updates regardless of date
 create policy "Users can manage their own goals." on public.goals for all using (auth.uid () = user_id);
+
 
 -- ----------------------------
 --  Create `question_logs` table
@@ -343,13 +370,13 @@ drop function if exists public.get_user_progress(p_user_id uuid) cascade;
 drop function if exists public.link_student_by_key(p_parent_id uuid, p_secret_key uuid) cascade;
 drop function if exists public.reset_student_key(p_user_id uuid) cascade;
 drop function if exists public.setup_user_exam(p_user_id uuid, p_exam_name text, p_subjects text[], p_modules text[]) cascade;
-drop function if exists public.update_test_result(p_test_id bigint, p_name text, p_category_id bigint, p_test_date timestamp with time zone, p_total_marks numeric, p_marks_for_correct numeric, p_negative_marks numeric, p_correct_questions integer, p_incorrect_questions integer, p_unattempted_questions integer, p_status text) cascade;
+drop function if exists public.update_test_result(bigint,text,bigint,timestamp with time zone,numeric,numeric,numeric,integer,integer,integer,text) cascade;
 
 
 -- ----------------------------
 --  Create `handle_new_user` function and trigger
 -- ----------------------------
-create function
+create or replace function
   public.handle_new_user () returns trigger as $$
 begin
   insert into public.profiles (id, name, role, email)
@@ -366,7 +393,7 @@ execute procedure public.handle_new_user ();
 -- ----------------------------
 --  Create `create_student_key_if_not_exists` function
 -- ----------------------------
-create function
+create or replace function
   public.create_student_key_if_not_exists (p_student_id uuid) returns uuid as $$
 declare
   existing_key uuid;
@@ -386,7 +413,7 @@ $$ language plpgsql security definer;
 -- ----------------------------
 --  Create `link_student_by_key` function
 -- ----------------------------
-create function
+create or replace function
   public.link_student_by_key (p_parent_id uuid, p_secret_key uuid) returns void as $$
 declare
   student_user_id uuid;
@@ -407,7 +434,7 @@ $$ language plpgsql security definer;
 -- ----------------------------
 --  Create `get_linked_students` function
 -- ----------------------------
-create function
+create or replace function
   public.get_linked_students (p_parent_id uuid) returns table (id uuid, name text) as $$
 begin
   return query
@@ -422,7 +449,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `setup_user_exam` function
 -- ----------------------------
-create function
+create or replace function
   public.setup_user_exam(p_user_id uuid, p_exam_name text, p_subjects text[], p_modules text[]) returns void as $$
 declare
   subject_name text;
@@ -449,7 +476,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_user_progress` function
 -- ----------------------------
-create function
+create or replace function
   public.get_user_progress (p_user_id uuid) returns json as $$
 declare
   result json;
@@ -472,7 +499,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_goal_analytics_data` function
 -- ----------------------------
-create function
+create or replace function
   public.get_goal_analytics_data (p_user_id uuid) returns json as $$
 begin
   return (
@@ -487,7 +514,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_question_analytics_data` function
 -- ----------------------------
-create function
+create or replace function
   public.get_question_analytics_data (p_user_id uuid) returns json as $$
 begin
   return (
@@ -506,7 +533,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_test_analytics_data` function
 -- ----------------------------
-create function
+create or replace function
   public.get_test_analytics_data (p_user_id uuid) returns json as $$
 begin
   return (
@@ -568,17 +595,17 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `reset_student_key` function
 -- ----------------------------
-create or replace function public.reset_student_key(p_user_id uuid)
-returns void
-language plpgsql
-security definer
-as $function$
-begin
+CREATE OR REPLACE FUNCTION public.reset_student_key(p_user_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $function$
+BEGIN
   -- Update the secret_key for the specified student_id
-  update public.student_keys
-  set secret_key = gen_random_uuid()
-  where student_id = p_user_id;
-end;
+  UPDATE public.student_keys
+  SET secret_key = gen_random_uuid()
+  WHERE student_id = p_user_id;
+END;
 $function$;
 
 -- ----------------------------
@@ -588,7 +615,11 @@ create or replace function
   public.get_student_dashboard_overview (p_user_id uuid) returns json as $$
 declare
   overview json;
+  user_timezone text;
 begin
+
+  select timezone into user_timezone from pg_settings where name = 'TIMEZONE';
+
   select
     json_build_object(
       'progress_percent',
@@ -636,7 +667,7 @@ begin
       (
         select json_agg(g)
         from goals g
-        where g.user_id = p_user_id and date(g.created_at at time zone 'Asia/Kolkata') = date(now() at time zone 'Asia/Kolkata')
+        where g.user_id = p_user_id and date(g.created_at at time zone user_timezone) = date(now() at time zone user_timezone)
       ),
       'total_questions_logged', (select sum(total_questions) from question_logs where user_id = p_user_id),
       'total_correct_questions', (select sum(correct_questions) from question_logs where user_id = p_user_id),
@@ -645,11 +676,11 @@ begin
         select json_agg(q) from (
           select (i.date)::date::text as date, coalesce(count(ql.id), 0) as count
           from generate_series(
-            date_trunc('day', timezone('utc', now())) - interval '6 days',
-            date_trunc('day', timezone('utc', now())),
+            date_trunc('day', now() at time zone user_timezone) - interval '6 days',
+            date_trunc('day', now() at time zone user_timezone),
             '1 day'
           ) as i(date)
-          left join question_logs ql on date_trunc('day', ql.created_at) = i.date and ql.user_id = p_user_id
+          left join question_logs ql on date_trunc('day', ql.created_at at time zone user_timezone) = i.date and ql.user_id = p_user_id
           group by i.date
           order by i.date
         ) q
@@ -661,7 +692,7 @@ begin
         select json_agg(t) from (
           select id, name, test_date
           from test_results
-          where user_id = p_user_id and status = 'scheduled' and test_date >= date_trunc('day', timezone('utc', now()))
+          where user_id = p_user_id and status = 'scheduled' and test_date >= date_trunc('day', now() at time zone user_timezone)
           order by test_date asc
           limit 5
         ) t
