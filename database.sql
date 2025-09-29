@@ -1,7 +1,4 @@
 
--- This script is designed to be idempotent (re-runnable)
--- It will drop functions and triggers if they exist before creating them,
--- and will only create tables if they do not already exist.
 -- ----------------------------
 --  Create `profiles` table
 -- ----------------------------
@@ -15,6 +12,7 @@ create table if not exists
     constraint profiles_pkey primary key (id),
     constraint profiles_id_fkey foreign key (id) references auth.users (id) on delete cascade
   );
+
 
 -- ----------------------------
 --  Enable RLS for `profiles`
@@ -53,6 +51,7 @@ create table if not exists
     constraint student_keys_secret_key_key unique (secret_key),
     constraint student_keys_student_id_fkey foreign key (student_id) references public.profiles (id) on delete cascade
   );
+
 
 -- ----------------------------
 --  Enable RLS for `student_keys`
@@ -104,6 +103,7 @@ values
   ('avatars', 'avatars', true)
 on conflict (id) do nothing;
 
+
 drop policy if exists "Avatar images are publicly accessible." on storage.objects;
 create policy "Avatar images are publicly accessible." on storage.objects for
 select
@@ -117,13 +117,15 @@ insert
 drop policy if exists "Users can update their own avatars." on storage.objects;
 create policy "Users can update their own avatars." on storage.objects for
 update
-  using (auth.uid () = owner);
+  using (auth.uid () = owner)
+  with check (bucket_id = 'avatars');
 
 drop policy if exists "Users can delete their own avatars." on storage.objects;
 create policy "Users can delete their own avatars." on storage.objects for
 delete
   using (auth.uid () = owner);
-  
+
+
 -- ----------------------------
 --  Create `exam_settings` table
 -- ----------------------------
@@ -522,7 +524,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `update_test_result` function
 -- ----------------------------
-create function
+create or replace function
   public.update_test_result(
     p_test_id bigint,
     p_name text,
@@ -566,17 +568,17 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `reset_student_key` function
 -- ----------------------------
-CREATE OR REPLACE FUNCTION public.reset_student_key(p_user_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $function$
-BEGIN
+create or replace function public.reset_student_key(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+as $function$
+begin
   -- Update the secret_key for the specified student_id
-  UPDATE public.student_keys
-  SET secret_key = gen_random_uuid()
-  WHERE student_id = p_user_id;
-END;
+  update public.student_keys
+  set secret_key = gen_random_uuid()
+  where student_id = p_user_id;
+end;
 $function$;
 
 -- ----------------------------
@@ -634,7 +636,7 @@ begin
       (
         select json_agg(g)
         from goals g
-        where g.user_id = p_user_id and (g.created_at at time zone 'utc' at time zone 'asia/kolkata')::date = (now() at time zone 'asia/kolkata')::date
+        where g.user_id = p_user_id and date(g.created_at at time zone 'Asia/Kolkata') = date(now() at time zone 'Asia/Kolkata')
       ),
       'total_questions_logged', (select sum(total_questions) from question_logs where user_id = p_user_id),
       'total_correct_questions', (select sum(correct_questions) from question_logs where user_id = p_user_id),
@@ -643,11 +645,11 @@ begin
         select json_agg(q) from (
           select (i.date)::date::text as date, coalesce(count(ql.id), 0) as count
           from generate_series(
-            (now() at time zone 'asia/kolkata')::date - interval '6 days',
-            (now() at time zone 'asia/kolkata')::date,
+            date_trunc('day', timezone('utc', now())) - interval '6 days',
+            date_trunc('day', timezone('utc', now())),
             '1 day'
           ) as i(date)
-          left join question_logs ql on (ql.created_at at time zone 'utc' at time zone 'asia/kolkata')::date = i.date and ql.user_id = p_user_id
+          left join question_logs ql on date_trunc('day', ql.created_at) = i.date and ql.user_id = p_user_id
           group by i.date
           order by i.date
         ) q
@@ -659,7 +661,7 @@ begin
         select json_agg(t) from (
           select id, name, test_date
           from test_results
-          where user_id = p_user_id and status = 'scheduled' and test_date >= (now() at time zone 'asia/kolkata')::date
+          where user_id = p_user_id and status = 'scheduled' and test_date >= date_trunc('day', timezone('utc', now()))
           order by test_date asc
           limit 5
         ) t
@@ -667,7 +669,7 @@ begin
        'progress_over_time', (
         with daily_progress as (
           select
-            (p.completed_at at time zone 'utc' at time zone 'asia/kolkata')::date as date,
+            p.completed_at::date as date,
             c.subject_id,
             s.name as subject_name,
             count(*) as completed_today
