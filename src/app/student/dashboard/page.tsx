@@ -90,25 +90,23 @@ export default function StudentDashboard() {
     if (!user) return;
     setLoading(true);
     
-    const [overviewRes, analysisRes] = await Promise.allSettled([
-      supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id }),
-      supabase.rpc('get_student_analysis_data', { p_user_id: user.id })
-    ]);
-    
-    if (overviewRes.status === 'fulfilled' && !overviewRes.value.error) {
-      const dashboardData = overviewRes.value.data;
+    const { data: dashboardData, error: overviewError } = await supabase.rpc('get_student_dashboard_overview', { p_user_id: user.id });
+
+    if (overviewError) {
+      console.error("Error fetching dashboard overview:", overviewError);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
+    } else {
       setData(dashboardData);
       setTodayGoals(dashboardData.today_goals || []);
-    } else if (overviewRes.status === 'rejected' || (overviewRes.status === 'fulfilled' && overviewRes.value.error)) {
-      console.error("Error fetching dashboard overview:", overviewRes.status === 'rejected' ? overviewRes.reason : overviewRes.value.error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
     }
     
-    if(analysisRes.status === 'fulfilled' && !analysisRes.value.error) {
-        setAnalysisData(analysisRes.value.data);
-    } else {
-        console.error("Error fetching analysis data:", analysisRes.status === 'rejected' ? analysisRes.reason : analysisRes.value.error);
+    const { data: analysisRes, error: analysisError } = await supabase.rpc('get_student_analysis_data', { p_user_id: user.id });
+
+    if(analysisError) {
+        console.error("Error fetching analysis data:", analysisError);
         setAnalysisData(null);
+    } else {
+        setAnalysisData(analysisRes);
     }
     
     setLoading(false);
@@ -123,11 +121,21 @@ export default function StudentDashboard() {
   const handleGoalToggle = async (goalId: number, currentStatus: boolean) => {
     const newStatus = !currentStatus;
     setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: newStatus } : g));
-    const { error } = await supabase.from('goals').update({ is_completed: newStatus, completed_at: newStatus ? new Date().toISOString() : null }).eq('id', goalId);
+    
+    const { error } = await supabase
+      .from('goals')
+      .update({ 
+        is_completed: newStatus, 
+        completed_at: newStatus ? new Date().toISOString() : null 
+      })
+      .eq('id', goalId);
+      
     if (error) {
+      // Revert UI on error
       setTodayGoals(currentGoals => currentGoals.map(g => g.id === goalId ? { ...g, is_completed: currentStatus } : g));
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not update goal status.'});
+      toast({ variant: 'destructive', title: 'Error', description: `Could not update goal status. ${error.message}`});
     } else {
+       // Refetch data to ensure consistency, especially for the goal count
        await fetchData(); 
     }
   };
