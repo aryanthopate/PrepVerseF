@@ -98,9 +98,7 @@ export default function StudentDashboard() {
     if (overviewRes.status === 'fulfilled' && !overviewRes.value.error) {
       const dashboardData = overviewRes.value.data;
       setData(dashboardData);
-      // Filter goals for today on the client side to avoid timezone issues
-      const clientTodayGoals = (dashboardData.today_goals || []).filter((g: Goal) => isToday(new Date(g.created_at)));
-      setTodayGoals(clientTodayGoals);
+      setTodayGoals(dashboardData.today_goals || []);
     } else if (overviewRes.status === 'rejected' || (overviewRes.status === 'fulfilled' && overviewRes.value.error)) {
       console.error("Error fetching dashboard overview:", overviewRes.status === 'rejected' ? overviewRes.reason : overviewRes.value.error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch dashboard overview.' });
@@ -487,3 +485,5 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
+
+    
