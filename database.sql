@@ -1,4 +1,7 @@
 
+-- This script is designed to be idempotent (re-runnable)
+-- It will drop functions and triggers if they exist before creating them,
+-- and will only create tables if they do not already exist.
 -- ----------------------------
 --  Create `profiles` table
 -- ----------------------------
@@ -11,7 +14,7 @@ create table if not exists
     email text null,
     constraint profiles_pkey primary key (id),
     constraint profiles_id_fkey foreign key (id) references auth.users (id) on delete cascade
-  ) tablespace pg_default;
+  );
 
 -- ----------------------------
 --  Enable RLS for `profiles`
@@ -34,7 +37,7 @@ insert
 drop policy if exists "Users can update own profile." on public.profiles;
 create policy "Users can update own profile." on public.profiles for
 update
-  using (auth.uid () = id) with check (auth.uid() = id);
+  using (auth.uid () = id);
 
 -- ----------------------------
 --  Create `student_keys` table
@@ -49,7 +52,7 @@ create table if not exists
     constraint student_keys_student_id_key unique (student_id),
     constraint student_keys_secret_key_key unique (secret_key),
     constraint student_keys_student_id_fkey foreign key (student_id) references public.profiles (id) on delete cascade
-  ) tablespace pg_default;
+  );
 
 -- ----------------------------
 --  Enable RLS for `student_keys`
@@ -77,7 +80,7 @@ create table if not exists
     constraint parent_student_links_parent_id_fkey foreign key (parent_id) references public.profiles (id) on delete cascade,
     constraint parent_student_links_student_id_fkey foreign key (student_id) references public.profiles (id) on delete cascade,
     constraint parent_student_links_parent_id_student_id_key unique (parent_id, student_id)
-  ) tablespace pg_default;
+  );
 
 -- ----------------------------
 --  Enable RLS for `parent_student_links`
@@ -98,7 +101,8 @@ select
 insert into
   storage.buckets (id, name, public)
 values
-  ('avatars', 'avatars', true) on conflict (id) do nothing;
+  ('avatars', 'avatars', true)
+on conflict (id) do nothing;
 
 drop policy if exists "Avatar images are publicly accessible." on storage.objects;
 create policy "Avatar images are publicly accessible." on storage.objects for
@@ -113,14 +117,13 @@ insert
 drop policy if exists "Users can update their own avatars." on storage.objects;
 create policy "Users can update their own avatars." on storage.objects for
 update
-  using (auth.uid () = owner)
-  with check (bucket_id = 'avatars');
+  using (auth.uid () = owner);
 
 drop policy if exists "Users can delete their own avatars." on storage.objects;
 create policy "Users can delete their own avatars." on storage.objects for
 delete
   using (auth.uid () = owner);
-
+  
 -- ----------------------------
 --  Create `exam_settings` table
 -- ----------------------------
@@ -132,7 +135,7 @@ create table if not exists
     created_at timestamp with time zone not null default now(),
     constraint exam_settings_pkey primary key (id),
     constraint exam_settings_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade
-  ) tablespace pg_default;
+  );
 
 alter table public.exam_settings enable row level security;
 
@@ -158,7 +161,7 @@ create table if not exists
     constraint subjects_pkey primary key (id),
     constraint subjects_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade,
     constraint subjects_user_id_name_key unique (user_id, name)
-  ) tablespace pg_default;
+  );
 
 alter table public.subjects enable row level security;
 
@@ -179,7 +182,7 @@ create table if not exists
     constraint chapters_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade,
     constraint chapters_subject_id_fkey foreign key (subject_id) references public.subjects (id) on delete cascade,
     constraint chapters_subject_id_name_key unique (subject_id, name)
-  ) tablespace pg_default;
+  );
 
 alter table public.chapters enable row level security;
 
@@ -198,7 +201,7 @@ create table if not exists
     constraint modules_pkey primary key (id),
     constraint modules_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade,
     constraint modules_user_id_name_key unique (user_id, name)
-  ) tablespace pg_default;
+  );
 
 alter table public.modules enable row level security;
 
@@ -222,7 +225,7 @@ create table if not exists
     constraint progress_chapter_id_fkey foreign key (chapter_id) references public.chapters (id) on delete cascade,
     constraint progress_module_id_fkey foreign key (module_id) references public.modules (id) on delete cascade,
     constraint progress_user_id_chapter_id_module_id_key unique (user_id, chapter_id, module_id)
-  ) tablespace pg_default;
+  );
 
 alter table public.progress enable row level security;
 
@@ -242,7 +245,7 @@ create table if not exists
     completed_at timestamp with time zone null,
     constraint goals_pkey primary key (id),
     constraint goals_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade
-  ) tablespace pg_default;
+  );
 
 alter table public.goals enable row level security;
 
@@ -264,7 +267,7 @@ create table if not exists
     constraint question_logs_pkey primary key (id),
     constraint question_logs_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade,
     constraint question_logs_chapter_id_fkey foreign key (chapter_id) references public.chapters (id) on delete cascade
-  ) tablespace pg_default;
+  );
 
 alter table public.question_logs enable row level security;
 
@@ -283,7 +286,7 @@ create table if not exists
     constraint test_categories_pkey primary key (id),
     constraint test_categories_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade,
     constraint test_categories_user_id_name_key unique (user_id, name)
-  ) tablespace pg_default;
+  );
 
 alter table public.test_categories enable row level security;
 
@@ -315,7 +318,7 @@ create table if not exists
     constraint test_results_pkey primary key (id),
     constraint test_results_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade,
     constraint test_results_category_id_fkey foreign key (category_id) references public.test_categories (id) on delete set null
-  ) tablespace pg_default;
+  );
 
 alter table public.test_results enable row level security;
 
@@ -326,7 +329,6 @@ create policy "Users can manage their own test results." on public.test_results 
 -- ----------------------------
 --  Drop existing functions and triggers before creating new ones
 -- ----------------------------
-drop trigger if exists on_auth_user_created on auth.users;
 drop function if exists public.handle_new_user() cascade;
 drop function if exists public.create_student_key_if_not_exists(p_student_id uuid) cascade;
 drop function if exists public.get_goal_analytics_data(p_user_id uuid) cascade;
@@ -345,7 +347,7 @@ drop function if exists public.update_test_result(p_test_id bigint, p_name text,
 -- ----------------------------
 --  Create `handle_new_user` function and trigger
 -- ----------------------------
-create or replace function
+create function
   public.handle_new_user () returns trigger as $$
 begin
   insert into public.profiles (id, name, role, email)
@@ -362,7 +364,7 @@ execute procedure public.handle_new_user ();
 -- ----------------------------
 --  Create `create_student_key_if_not_exists` function
 -- ----------------------------
-create or replace function
+create function
   public.create_student_key_if_not_exists (p_student_id uuid) returns uuid as $$
 declare
   existing_key uuid;
@@ -382,7 +384,7 @@ $$ language plpgsql security definer;
 -- ----------------------------
 --  Create `link_student_by_key` function
 -- ----------------------------
-create or replace function
+create function
   public.link_student_by_key (p_parent_id uuid, p_secret_key uuid) returns void as $$
 declare
   student_user_id uuid;
@@ -403,7 +405,7 @@ $$ language plpgsql security definer;
 -- ----------------------------
 --  Create `get_linked_students` function
 -- ----------------------------
-create or replace function
+create function
   public.get_linked_students (p_parent_id uuid) returns table (id uuid, name text) as $$
 begin
   return query
@@ -418,7 +420,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `setup_user_exam` function
 -- ----------------------------
-create or replace function
+create function
   public.setup_user_exam(p_user_id uuid, p_exam_name text, p_subjects text[], p_modules text[]) returns void as $$
 declare
   subject_name text;
@@ -445,7 +447,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_user_progress` function
 -- ----------------------------
-create or replace function
+create function
   public.get_user_progress (p_user_id uuid) returns json as $$
 declare
   result json;
@@ -468,7 +470,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_goal_analytics_data` function
 -- ----------------------------
-create or replace function
+create function
   public.get_goal_analytics_data (p_user_id uuid) returns json as $$
 begin
   return (
@@ -483,7 +485,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_question_analytics_data` function
 -- ----------------------------
-create or replace function
+create function
   public.get_question_analytics_data (p_user_id uuid) returns json as $$
 begin
   return (
@@ -502,7 +504,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `get_test_analytics_data` function
 -- ----------------------------
-create or replace function
+create function
   public.get_test_analytics_data (p_user_id uuid) returns json as $$
 begin
   return (
@@ -520,7 +522,7 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `update_test_result` function
 -- ----------------------------
-create or replace function
+create function
   public.update_test_result(
     p_test_id bigint,
     p_name text,
@@ -564,17 +566,17 @@ $$ language plpgsql;
 -- ----------------------------
 --  Create `reset_student_key` function
 -- ----------------------------
-create or replace function public.reset_student_key(p_user_id uuid)
-returns void
-language plpgsql
-security definer
-as $function$
-begin
+CREATE OR REPLACE FUNCTION public.reset_student_key(p_user_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $function$
+BEGIN
   -- Update the secret_key for the specified student_id
-  update public.student_keys
-  set secret_key = gen_random_uuid()
-  where student_id = p_user_id;
-end;
+  UPDATE public.student_keys
+  SET secret_key = gen_random_uuid()
+  WHERE student_id = p_user_id;
+END;
 $function$;
 
 -- ----------------------------
@@ -584,11 +586,7 @@ create or replace function
   public.get_student_dashboard_overview (p_user_id uuid) returns json as $$
 declare
   overview json;
-  user_tz text;
 begin
-
-  select 'Asia/Kolkata' into user_tz;
-
   select
     json_build_object(
       'progress_percent',
@@ -636,7 +634,7 @@ begin
       (
         select json_agg(g)
         from goals g
-        where g.user_id = p_user_id and g.created_at::date = (now() at time zone user_tz)::date
+        where g.user_id = p_user_id and (g.created_at at time zone 'utc' at time zone 'asia/kolkata')::date = (now() at time zone 'asia/kolkata')::date
       ),
       'total_questions_logged', (select sum(total_questions) from question_logs where user_id = p_user_id),
       'total_correct_questions', (select sum(correct_questions) from question_logs where user_id = p_user_id),
@@ -645,11 +643,11 @@ begin
         select json_agg(q) from (
           select (i.date)::date::text as date, coalesce(count(ql.id), 0) as count
           from generate_series(
-            (now() at time zone user_tz)::date - interval '6 days',
-            (now() at time zone user_tz)::date,
+            (now() at time zone 'asia/kolkata')::date - interval '6 days',
+            (now() at time zone 'asia/kolkata')::date,
             '1 day'
           ) as i(date)
-          left join question_logs ql on (ql.created_at at time zone user_tz)::date = i.date and ql.user_id = p_user_id
+          left join question_logs ql on (ql.created_at at time zone 'utc' at time zone 'asia/kolkata')::date = i.date and ql.user_id = p_user_id
           group by i.date
           order by i.date
         ) q
@@ -661,7 +659,7 @@ begin
         select json_agg(t) from (
           select id, name, test_date
           from test_results
-          where user_id = p_user_id and status = 'scheduled' and test_date >= (now() at time zone user_tz)::date
+          where user_id = p_user_id and status = 'scheduled' and test_date >= (now() at time zone 'asia/kolkata')::date
           order by test_date asc
           limit 5
         ) t
@@ -669,7 +667,7 @@ begin
        'progress_over_time', (
         with daily_progress as (
           select
-            (p.completed_at at time zone user_tz)::date as date,
+            (p.completed_at at time zone 'utc' at time zone 'asia/kolkata')::date as date,
             c.subject_id,
             s.name as subject_name,
             count(*) as completed_today
