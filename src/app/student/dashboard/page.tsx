@@ -11,7 +11,7 @@ import {
   CardTitle,
   CardFooter
 } from "@/components/ui/card";
-import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award, Info, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, BarChart, CheckCircle, HelpCircle, Target, BookOpen, CalendarCheck, TrendingUp, TrendingDown, Award, Info, ChevronLeft, ChevronRight, Palette } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { supabase } from '@/lib/supabase-client';
@@ -38,6 +38,9 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { ProgressAnalysis } from '@/components/progress-analysis';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 
 interface Goal {
@@ -76,6 +79,10 @@ interface AnalysisData {
     weaknesses: { chapter_name: string, subject_name: string, accuracy: number }[] | null;
 }
 
+const DEFAULT_COLORS = [
+  "#3b82f6", "#ef4444", "#22c55e", "#f97316", "#8b5cf6", "#ec4899", "#14b8a6", "#eab308"
+];
+
 export default function StudentDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -85,6 +92,23 @@ export default function StudentDashboard() {
   const [todayGoals, setTodayGoals] = useState<Goal[]>([]);
   const [progressView, setProgressView] = useState('overall');
   const [selectedMonth, setSelectedMonth] = useState(new Date());
+
+  const [subjectColors, setSubjectColors] = useState<Record<string, string>>({});
+  const [isColorDialogOpen, setIsColorDialogOpen] = useState(false);
+
+  useEffect(() => {
+    if (data?.progress_over_time?.subjectNames) {
+      const initialColors: Record<string, string> = {};
+      data.progress_over_time.subjectNames.forEach((name, index) => {
+        initialColors[name] = DEFAULT_COLORS[index % DEFAULT_COLORS.length];
+      });
+      setSubjectColors(initialColors);
+    }
+  }, [data?.progress_over_time?.subjectNames]);
+  
+  const handleColorChange = (subjectName: string, color: string) => {
+    setSubjectColors(prev => ({...prev, [subjectName]: color}));
+  };
 
   const fetchData = useCallback(async () => {
     if (!user) return;
@@ -357,6 +381,35 @@ export default function StudentDashboard() {
                         <CardDescription>Progress for {format(selectedMonth, 'MMMM yyyy')}</CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
+                        <Dialog open={isColorDialogOpen} onOpenChange={setIsColorDialogOpen}>
+                          <DialogTrigger asChild>
+                            <Button variant="outline" size="icon" className="h-7 w-7">
+                                <Palette className="h-4 w-4" />
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Customize Subject Colors</DialogTitle>
+                              <DialogDescription>
+                                Pick a color for each subject to display in the chart.
+                              </DialogDescription>
+                            </DialogHeader>
+                            <div className="py-4 space-y-4">
+                                {Object.entries(subjectColors).map(([name, color]) => (
+                                    <div key={name} className="flex items-center justify-between">
+                                        <Label htmlFor={`color-${name}`}>{name}</Label>
+                                        <Input
+                                          id={`color-${name}`}
+                                          type="color"
+                                          value={color}
+                                          onChange={(e) => handleColorChange(name, e.target.value)}
+                                          className="w-16 h-8 p-1"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                          </DialogContent>
+                        </Dialog>
                         <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setSelectedMonth(prev => subMonths(prev, 1))}>
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
@@ -367,7 +420,7 @@ export default function StudentDashboard() {
                 </div>
             </CardHeader>
             <CardContent>
-                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={selectedMonth} />
+                <ProgressOverTimeChart data={data.progress_over_time} selectedMonth={selectedMonth} subjectColors={subjectColors} />
             </CardContent>
         </Card>
 
@@ -493,5 +546,4 @@ export default function StudentDashboard() {
     </DashboardLayout>
   );
 }
-
     
