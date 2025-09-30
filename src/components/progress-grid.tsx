@@ -127,10 +127,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         });
 
         if (!progressFound) {
-            // This is the first time this checkbox is being ticked
-            // Create a new progress object and add it to the array
             const newProgressItem = {
-                id: Date.now(), // Temporary ID, will be replaced on refetch
+                id: Date.now(), 
                 user_id: user.id,
                 chapter_id: chapterId,
                 module_id: moduleId,
@@ -157,9 +155,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   
     if (error) {
       toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
-      onDataChange(); // Revert on error
+      onDataChange(); 
     } else {
-      // Refetch data to get the real ID and ensure consistency
       onDataChange();
     }
   };
@@ -204,7 +201,6 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       onDataChange();
       if (newSubject) {
         // We can't setActiveSubjectId here directly because we need to wait for the refetch
-        // The parent component will handle setting the active subject
       }
     } catch (error: any) {
       toast({ variant: 'destructive', title: "Error", description: "Subject might already exist." });
@@ -392,7 +388,6 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
           </div>
         )}
 
-        {/* Dialog for editing a chapter */}
         <Dialog open={isEditChapterOpen} onOpenChange={(isOpen) => !isOpen && setEditingChapter(null)}>
             <DialogContent>
                 <DialogHeader>
