@@ -31,17 +31,8 @@ export interface ProgressOverTimeData {
 interface ProgressOverTimeChartProps {
   data: ProgressOverTimeData | null;
   selectedMonth: Date;
+  subjectColors: Record<string, string>;
 }
-
-const COLORS = [
-  "hsl(var(--primary))",
-  "#82ca9d",
-  "#ffc658",
-  "#ff8042",
-  "#8884d8",
-  "#d0ed57",
-  "#a4de6c",
-];
 
 const tickFormatter = (tick: string) => {
     const dayOfMonth = parseInt(format(new Date(tick), 'd'), 10);
@@ -53,7 +44,7 @@ const tickFormatter = (tick: string) => {
 }
 
 
-export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeChartProps) {
+export function ProgressOverTimeChart({ data, selectedMonth, subjectColors }: ProgressOverTimeChartProps) {
 
   const processedData = useMemo(() => {
     if (!data?.chartData) {
@@ -172,7 +163,7 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
                       key={subject}
                       type="monotone" 
                       dataKey={subject} 
-                      stroke={COLORS[index % COLORS.length]} 
+                      stroke={subjectColors[subject] || "hsl(var(--primary))"}
                       strokeWidth={showLine ? 2 : 0}
                       dot={false}
                       connectNulls
@@ -182,7 +173,7 @@ export function ProgressOverTimeChart({ data, selectedMonth }: ProgressOverTimeC
                     <Scatter
                         key={`${subject}-scatter`}
                         dataKey={subject}
-                        fill={COLORS[index % COLORS.length]}
+                        fill={subjectColors[subject] || "hsl(var(--primary))"}
                         shape={<circle r={4} />}
                     />
                 ))}
