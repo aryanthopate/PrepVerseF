@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -116,10 +117,11 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         if (!currentData) return null;
         
         let progressFound = false;
-        const updatedProgress = currentData.progress.map(p => {
+        const progressArray = currentData.progress || [];
+        const updatedProgress = progressArray.map(p => {
             if (p.chapter_id === chapterId && p.module_id === moduleId) {
                 progressFound = true;
-                return { ...p, completed: newCompletedState };
+                return { ...p, completed: newCompletedState, completed_at: newCompletedState ? new Date().toISOString() : null };
             }
             return p;
         });
@@ -133,7 +135,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 chapter_id: chapterId,
                 module_id: moduleId,
                 completed: newCompletedState,
-                created_at: new Date().toISOString()
+                created_at: new Date().toISOString(),
+                completed_at: newCompletedState ? new Date().toISOString() : null
             };
             return {
                 ...currentData,
@@ -148,7 +151,8 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       user_id: user.id,
       chapter_id: chapterId,
       module_id: moduleId,
-      completed: newCompletedState
+      completed: newCompletedState,
+      completed_at: newCompletedState ? new Date().toISOString() : null
     }, { onConflict: 'user_id, chapter_id, module_id' });
   
     if (error) {
