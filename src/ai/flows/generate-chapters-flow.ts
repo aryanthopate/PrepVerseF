@@ -1,3 +1,4 @@
+
 // @ts-nocheck
 'use server';
 /**
@@ -32,10 +33,23 @@ export async function generateChapters(
     throw new Error(`Exam '${input.examName}' not found in curriculum.`);
   }
 
-  const chaptersForSubject = chaptersForExam[input.subjectName];
-  if (!chaptersForSubject) {
+  let chaptersForSubject: string[] = [];
+
+  // Special handling for "Chemistry" to combine all three parts
+  if (input.subjectName === 'Chemistry') {
+    const chemistryParts = ['Physical Chemistry', 'Inorganic Chemistry', 'Organic Chemistry'];
+    for (const part of chemistryParts) {
+      if (chaptersForExam[part]) {
+        chaptersForSubject = chaptersForSubject.concat(chaptersForExam[part]);
+      }
+    }
+  } else {
+    chaptersForSubject = chaptersForExam[input.subjectName] || [];
+  }
+
+  if (chaptersForSubject.length === 0) {
     throw new Error(
-      `Subject '${input.subjectName}' for exam '${input.examName}' not found in curriculum.`
+      `Subject '${input.subjectName}' for exam '${input.examName}' not found or has no chapters in curriculum.`
     );
   }
 
