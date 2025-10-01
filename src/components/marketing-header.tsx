@@ -62,21 +62,50 @@ export function MarketingHeader() {
     </>
   );
 
-  const authButtons = loading ? (
+  const desktopAuthButtons = loading ? (
     <div className="flex items-center gap-2">
       <Skeleton className="h-9 w-20" />
       <Skeleton className="h-9 w-28" />
     </div>
   ) : user ? (
     <>
+      <Button variant="ghost" onClick={() => router.push(user.role === 'student' ? '/student/dashboard' : '/parent/dashboard')}>
+        <LayoutDashboard className="mr-2 h-4 w-4" />
+        Go to Dashboard
+      </Button>
+      <Button onClick={logout} variant="outline">
+        <LogOut className="mr-2 h-4 w-4"/>
+        Logout
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button variant="ghost" asChild>
+        <Link href="/login">Login</Link>
+      </Button>
+      <Button asChild className="group bg-primary text-primary-foreground hover:bg-primary/90">
+        <Link href="/signup">
+          Get Started <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+        </Link>
+      </Button>
+    </>
+  );
+
+   const mobileAuthButtons = loading ? (
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-9 w-full" />
+    </div>
+  ) : user ? (
+    <>
       <SheetClose asChild>
-        <Button variant="ghost" onClick={handleDashboardClick}>
+        <Button variant="ghost" onClick={handleDashboardClick} className="w-full justify-start">
           <LayoutDashboard className="mr-2 h-4 w-4" />
           Go to Dashboard
         </Button>
       </SheetClose>
       <SheetClose asChild>
-        <Button onClick={handleLogout} variant="outline">
+        <Button onClick={handleLogout} variant="outline" className="w-full justify-start">
           <LogOut className="mr-2 h-4 w-4"/>
           Logout
         </Button>
@@ -85,12 +114,12 @@ export function MarketingHeader() {
   ) : (
     <>
       <SheetClose asChild>
-        <Button variant="ghost" asChild>
+        <Button variant="ghost" asChild className="w-full justify-start">
           <Link href="/login" onClick={handleLinkClick}>Login</Link>
         </Button>
       </SheetClose>
       <SheetClose asChild>
-        <Button asChild className="group bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleLinkClick}>
+        <Button asChild className="group bg-primary text-primary-foreground hover:bg-primary/90 w-full justify-start" onClick={handleLinkClick}>
           <Link href="/signup">
             Get Started <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
           </Link>
@@ -113,7 +142,7 @@ export function MarketingHeader() {
             <Button variant="ghost" asChild><Link href="/contact">Contact</Link></Button>
             <div className="w-px h-6 bg-border mx-2"></div>
             <ThemeToggle />
-            {authButtons}
+            {desktopAuthButtons}
         </div>
          <div className="md:hidden flex items-center gap-2">
              <ThemeToggle />
@@ -124,14 +153,14 @@ export function MarketingHeader() {
                         <span className="sr-only">Open menu</span>
                     </Button>
                 </SheetTrigger>
-                <SheetContent side="right" className="w-full max-w-xs">
+                <SheetContent side="right" className="w-full max-w-xs p-0">
                     <div className="flex flex-col h-full">
-                        <div className="flex flex-col gap-2 p-4">
+                        <div className="flex flex-col gap-1 p-4">
                            {navLinks}
                         </div>
                         <div className="mt-auto border-t p-4">
                             <div className="flex flex-col gap-2">
-                               {authButtons}
+                               {mobileAuthButtons}
                             </div>
                         </div>
                     </div>
