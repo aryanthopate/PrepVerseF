@@ -96,7 +96,7 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
         { href: "/student/goal", icon: Target, label: "Today's Goal" },
         { href: "/student/questions", icon: HelpCircle, label: "Questions Log" },
         { href: "/student/tests", icon: BarChart, label: "Tests" },
-        { href: "/student/syllabus-log", icon: ClipboardList, label: "Revision Log" },
+        { href: "/student/revision-log", icon: ClipboardList, label: "Revision Log" },
       ],
     },
     {
