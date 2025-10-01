@@ -71,7 +71,7 @@ export default function RevisionLogPage() {
     }, [user, fetchData]);
     
     const chapterMap = useMemo(() => {
-      if (!data?.chapters) return new Map<number, {name: string, subjectId: number}>();
+      if (!data?.chapters) return new Map<number, {name: string, subject_id: number}>();
       return new Map(data.chapters.map(c => [c.id, { name: c.name, subject_id: c.subject_id }]));
     }, [data?.chapters]);
   
@@ -79,40 +79,6 @@ export default function RevisionLogPage() {
       if(!data?.subjects) return new Map<number, string>();
       return new Map(data.subjects.map(s => [s.id, s.name]));
     }, [data?.subjects]);
-
-    const handleUpdateRevision = async (chapterId: number, action: 'add' | 'delete') => {
-        if (!user) return;
-        
-        const rpcName = action === 'add' ? 'add_revision_log' : 'delete_latest_revision_log';
-        const { error } = await supabase.rpc(rpcName, {
-            p_user_id: user.id,
-            p_chapter_id: chapterId
-        });
-
-        if (error) {
-            toast({ variant: 'destructive', title: 'Sync Error', description: `Failed to ${action} revision.` });
-        }
-        // Refetch data to show the updated state
-        await fetchData();
-    };
-
-    const chapterRevisionCounts = useMemo(() => {
-        if (!data?.logs) return {};
-        return data.logs.reduce((acc, log) => {
-            acc[log.chapter_id] = (acc[log.chapter_id] || 0) + 1;
-            return acc;
-        }, {} as Record<number, number>);
-    }, [data?.logs]);
-    
-    const subjectRevisionTotals = useMemo(() => {
-      if (!data?.subjects || !data.chapters) return {};
-      return data.subjects.reduce((acc, subject) => {
-          const subjectChapters = data.chapters.filter(c => c.subject_id === subject.id);
-          const total = subjectChapters.reduce((sum, chapter) => sum + (chapterRevisionCounts[chapter.id] || 0), 0);
-          acc[subject.id] = total;
-          return acc;
-      }, {} as Record<number, number>);
-    }, [data?.subjects, data?.chapters, chapterRevisionCounts]);
 
 
     const filteredLogs = useMemo(() => {
@@ -141,6 +107,40 @@ export default function RevisionLogPage() {
         
         return logs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     }, [data?.logs, dateRange, subjectFilter, chapterMap]);
+    
+    const chapterRevisionCounts = useMemo(() => {
+        return filteredLogs.reduce((acc, log) => {
+            acc[log.chapter_id] = (acc[log.chapter_id] || 0) + 1;
+            return acc;
+        }, {} as Record<number, number>);
+    }, [filteredLogs]);
+    
+    const subjectRevisionTotals = useMemo(() => {
+      if (!data?.subjects || !data.chapters) return {};
+      return data.subjects.reduce((acc, subject) => {
+          const subjectChapters = data.chapters.filter(c => c.subject_id === subject.id);
+          const total = subjectChapters.reduce((sum, chapter) => sum + (chapterRevisionCounts[chapter.id] || 0), 0);
+          acc[subject.id] = total;
+          return acc;
+      }, {} as Record<number, number>);
+    }, [data?.subjects, data?.chapters, chapterRevisionCounts]);
+
+
+    const handleUpdateRevision = async (chapterId: number, action: 'add' | 'delete') => {
+        if (!user) return;
+        
+        const rpcName = action === 'add' ? 'add_revision_log' : 'delete_latest_revision_log';
+        const { error } = await supabase.rpc(rpcName, {
+            p_user_id: user.id,
+            p_chapter_id: chapterId
+        });
+
+        if (error) {
+            toast({ variant: 'destructive', title: 'Sync Error', description: `Failed to ${action} revision.` });
+        }
+        // Refetch data to show the updated state
+        await fetchData();
+    };
 
     if (loading) {
         return (
