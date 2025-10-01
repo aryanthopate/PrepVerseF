@@ -1112,3 +1112,138 @@ BEGIN
   END IF;
 END $$;
 
+
+
+8th
+
+
+-- Create table for default daily schedule templates
+CREATE TABLE IF NOT EXISTS public.schedule_templates (
+    id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    activity text NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+-- Add RLS policy for schedule_templates
+CREATE POLICY "Users can manage their own schedule templates"
+ON public.schedule_templates
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+-- Enable RLS
+ALTER TABLE public.schedule_templates ENABLE ROW LEVEL SECURITY;
+
+
+-- Create table for daily schedule overrides
+CREATE TABLE IF NOT EXISTS public.schedule_overrides (
+    id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    "date" date NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    activity text NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+-- Add RLS policy for schedule_overrides
+CREATE POLICY "Users can manage their own schedule overrides"
+ON public.schedule_overrides
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+-- Enable RLS
+ALTER TABLE public.schedule_overrides ENABLE ROW LEVEL SECURITY;
+
+
+-- Create a function to get schedule data for a user
+CREATE OR REPLACE FUNCTION get_schedule_data(p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    template_data json;
+    overrides_data json;
+BEGIN
+    SELECT json_agg(
+        json_build_object(
+            'id', id,
+            'start_time', start_time,
+            'end_time', end_time,
+            'activity', activity
+        ) ORDER BY start_time
+    )
+    INTO template_data
+    FROM schedule_templates
+    WHERE user_id = p_user_id;
+
+    SELECT json_agg(
+        json_build_object(
+            'id', id,
+            'date', date,
+            'start_time', start_time,
+            'end_time', end_time,
+            'activity', activity
+        ) ORDER BY date, start_time
+    )
+    INTO overrides_data
+    FROM schedule_overrides
+    WHERE user_id = p_user_id;
+
+    RETURN json_build_object(
+        'templates', COALESCE(template_data, '[]'::json),
+        'overrides', COALESCE(overrides_data, '[]'::json)
+    );
+END;
+$$;
+
+
+-- Create a function to save (upsert) schedule data
+CREATE OR REPLACE FUNCTION save_schedule_template(
+    p_user_id uuid,
+    p_items jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Delete existing template for the user
+    DELETE FROM schedule_templates WHERE user_id = p_user_id;
+    
+    -- Insert new template items
+    INSERT INTO schedule_templates (user_id, start_time, end_time, activity)
+    SELECT
+        p_user_id,
+        (item->>'start_time')::time,
+        (item->>'end_time')::time,
+        item->>'activity'
+    FROM jsonb_array_elements(p_items) AS item;
+END;
+$$;
+
+-- Create a function to save (upsert) override data for a specific day
+CREATE OR REPLACE FUNCTION save_schedule_overrides_for_day(
+    p_user_id uuid,
+    p_date date,
+    p_items jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Delete existing overrides for the user for that specific date
+    DELETE FROM schedule_overrides WHERE user_id = p_user_id AND "date" = p_date;
+    
+    -- Insert new override items if any
+    IF jsonb_array_length(p_items) > 0 THEN
+        INSERT INTO schedule_overrides (user_id, "date", start_time, end_time, activity)
+        SELECT
+            p_user_id,
+            p_date,
+            (item->>'start_time')::time,
+            (item->>'end_time')::time,
+            item->>'activity'
+        FROM jsonb_array_elements(p_items) AS item;
+    END IF;
+END;
+$$;
