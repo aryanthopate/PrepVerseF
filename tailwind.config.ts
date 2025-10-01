@@ -95,16 +95,18 @@ export default {
           },
         },
         'wiggle': {
-          '0%, 100%': { transform: 'rotate(-3deg)' },
-          '50%': { transform: 'rotate(3deg)' },
+          '0%, 100%': { transform: 'rotate(-1deg) scale(1.01)' },
+          '50%': { transform: 'rotate(1deg) scale(1.01)' },
         }
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
-        'wiggle': 'wiggle 0.5s ease-in-out infinite',
+        'wiggle': 'wiggle 0.7s ease-in-out infinite',
       },
     },
   },
   plugins: [require('tailwindcss-animate')],
 } satisfies Config;
+
+    
