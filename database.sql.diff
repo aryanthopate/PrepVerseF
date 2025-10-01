@@ -1,0 +1,86 @@
+
+DROP TABLE IF EXISTS public.revisions;
+DROP FUNCTION IF EXISTS public.get_revision_data();
+DROP FUNCTION IF EXISTS public.update_revision_count(p_user_id uuid, p_chapter_id integer, p_increment integer);
+
+CREATE TABLE public.revision_logs (
+    id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    chapter_id integer NOT NULL REFERENCES public.chapters(id) ON DELETE CASCADE,
+    created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.revision_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage their own revision logs"
+ON public.revision_logs
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+CREATE OR REPLACE FUNCTION get_revision_data(p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    subjects_json json;
+    chapters_json json;
+    logs_json json;
+BEGIN
+    SELECT json_agg(s) INTO subjects_json FROM (
+        SELECT id, name, created_at FROM public.subjects WHERE user_id = p_user_id ORDER BY created_at
+    ) s;
+
+    SELECT json_agg(c) INTO chapters_json FROM (
+        SELECT id, subject_id, name, created_at FROM public.chapters WHERE user_id = p_user_id ORDER BY created_at
+    ) c;
+
+    SELECT json_agg(l) INTO logs_json FROM (
+        SELECT id, user_id, chapter_id, created_at FROM public.revision_logs WHERE user_id = p_user_id
+    ) l;
+
+    RETURN json_build_object(
+        'subjects', subjects_json,
+        'chapters', chapters_json,
+        'logs', logs_json
+    );
+END;
+$$;
+
+
+CREATE OR REPLACE FUNCTION add_revision_log(p_user_id uuid, p_chapter_id integer)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    INSERT INTO public.revision_logs (user_id, chapter_id)
+    VALUES (p_user_id, p_chapter_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION delete_latest_revision_log(p_user_id uuid, p_chapter_id integer)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    latest_log_id bigint;
+BEGIN
+    SELECT id INTO latest_log_id
+    FROM public.revision_logs
+    WHERE user_id = p_user_id AND chapter_id = p_chapter_id
+    ORDER BY created_at DESC
+    LIMIT 1;
+
+    IF latest_log_id IS NOT NULL THEN
+        DELETE FROM public.revision_logs
+        WHERE id = latest_log_id;
+    END IF;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_revision_data(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.add_revision_log(uuid, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_latest_revision_log(uuid, integer) TO authenticated;
