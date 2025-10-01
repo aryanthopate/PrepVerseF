@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useEffect, useMemo, useTransition } from 'react';
@@ -39,9 +40,9 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Trash, PlusCircle, Plus, Edit, Loader2, BrainCircuit } from 'lucide-react';
+import { Trash, PlusCircle, Plus, Edit, Loader2, BrainCircuit, ArrowUp, ArrowDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Chapter, ProgressData } from '@/hooks/use-progress-data';
+import { Chapter, ProgressData, Subject, Module } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
 import { generateChapters } from '@/ai/flows/generate-chapters-flow';
 
@@ -70,14 +71,24 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
   const [isEditChapterOpen, setEditChapterOpen] = useState(false);
   const [updatedChapterName, setUpdatedChapterName] = useState("");
+  
+  const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [isEditSubjectOpen, setEditSubjectOpen] = useState(false);
+  const [updatedSubjectName, setUpdatedSubjectName] = useState("");
+  
+  const [editingModule, setEditingModule] = useState<Module | null>(null);
+  const [isEditModuleOpen, setEditModuleOpen] = useState(false);
+  const [updatedModuleName, setUpdatedModuleName] = useState("");
+
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, startGeneratingTransition] = useTransition();
 
   useEffect(() => {
     setData(initialData);
     if (initialData?.subjects && initialData.subjects.length > 0) {
-      if (!activeSubjectId || !initialData.subjects.some(s => s.id === activeSubjectId)) {
-        setActiveSubjectId(initialData.subjects[0].id);
+      const sortedSubjects = [...initialData.subjects].sort((a,b) => a.position - b.position);
+      if (!activeSubjectId || !sortedSubjects.some(s => s.id === activeSubjectId)) {
+        setActiveSubjectId(sortedSubjects[0].id);
       }
     } else {
       setActiveSubjectId(null);
@@ -93,6 +104,26 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         setUpdatedChapterName("");
     }
   }, [editingChapter]);
+
+  useEffect(() => {
+    if (editingSubject) {
+        setUpdatedSubjectName(editingSubject.name);
+        setEditSubjectOpen(true);
+    } else {
+        setEditSubjectOpen(false);
+        setUpdatedSubjectName("");
+    }
+  }, [editingSubject]);
+  
+  useEffect(() => {
+    if (editingModule) {
+      setUpdatedModuleName(editingModule.name);
+      setEditModuleOpen(true);
+    } else {
+      setEditModuleOpen(false);
+      setUpdatedModuleName("");
+    }
+  }, [editingModule]);
   
   const activeSubject = useMemo(() => {
     if (!activeSubjectId) return null;
@@ -103,7 +134,16 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     if (!activeSubjectId) return [];
     return (data?.chapters || []).filter(c => c.subject_id === activeSubjectId);
   }, [data?.chapters, activeSubjectId]);
+  
+  const sortedModules = useMemo(() => {
+    if (!data?.modules) return [];
+    return [...data.modules].sort((a, b) => a.position - b.position);
+  }, [data?.modules]);
 
+  const sortedSubjects = useMemo(() => {
+    if (!data?.subjects) return [];
+    return [...data.subjects].sort((a,b) => a.position - b.position);
+  }, [data?.subjects]);
 
   if (!data || !data.exam_setting) {
     return <ExamSetupDialog onSetupComplete={onDataChange} />;
@@ -111,68 +151,74 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
   const handleCheckboxChange = async (chapterId: number, moduleId: number) => {
     if (isReadOnly || !user) return;
-
-    // Find the current state for optimistic update
-    const currentProgress = (data?.progress || []).find(
-      p => p.chapter_id === chapterId && p.module_id === moduleId
-    );
-    const newCompletedState = !currentProgress?.completed;
-
-    // Optimistic UI update
+    
+    // Optimistically update UI
     setData(currentData => {
       if (!currentData) return null;
       
       const progressArray = currentData.progress || [];
-      const existingIndex = progressArray.findIndex(
-        p => p.chapter_id === chapterId && p.module_id === moduleId
-      );
+      const existingIndex = progressArray.findIndex(p => p.chapter_id === chapterId && p.module_id === moduleId);
+      const isCompleted = existingIndex !== -1 ? !progressArray[existingIndex].completed : true;
 
       if (existingIndex !== -1) {
         const updatedProgress = [...progressArray];
-        updatedProgress[existingIndex] = {
-          ...updatedProgress[existingIndex],
-          completed: newCompletedState
-        };
+        updatedProgress[existingIndex] = { ...updatedProgress[existingIndex], completed: isCompleted };
         return { ...currentData, progress: updatedProgress };
       } else {
-        const newProgressItem = {
-          id: Date.now(), // Temporary ID
-          user_id: user.id,
-          chapter_id: chapterId,
-          module_id: moduleId,
-          completed: newCompletedState,
-          created_at: new Date().toISOString(),
+        return { 
+          ...currentData, 
+          progress: [
+            ...progressArray, 
+            { id: -1, user_id: user.id, chapter_id: chapterId, module_id: moduleId, completed: true, created_at: new Date().toISOString() }
+          ] 
         };
-        return { ...currentData, progress: [...progressArray, newProgressItem] };
       }
     });
 
-    const { error } = await supabase
+    try {
+      const { data: existingProgress, error: fetchError } = await supabase
         .from('progress')
-        .upsert(
-            {
-                user_id: user.id,
-                chapter_id: chapterId,
-                module_id: moduleId,
-                completed: newCompletedState
-            },
-            {
-                onConflict: 'user_id, chapter_id, module_id',
-            }
-        );
+        .select('id, completed')
+        .eq('user_id', user.id)
+        .eq('chapter_id', chapterId)
+        .eq('module_id', moduleId)
+        .single();
+      
+      if (fetchError && fetchError.code !== 'PGRST116') { // Ignore "exact one row" error
+        throw fetchError;
+      }
+      
+      const isCompleted = existingProgress ? !existingProgress.completed : true;
 
-    if (error) {
-        toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress. Reverting." });
-        // Revert UI on error by refetching original data
-        onDataChange();
+      const { error: upsertError } = await supabase
+        .from('progress')
+        .upsert({
+            id: existingProgress?.id,
+            user_id: user.id,
+            chapter_id: chapterId,
+            module_id: moduleId,
+            completed: isCompleted,
+            completed_at: isCompleted ? new Date().toISOString() : null
+        }, { onConflict: 'user_id,chapter_id,module_id' });
+        
+      if (upsertError) throw upsertError;
+
+      // Data is already updated optimistically, but a refetch ensures consistency
+      await onDataChange();
+      
+    } catch (error) {
+      toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress. Reverting." });
+      // Revert UI on error by refetching original data
+      await onDataChange();
     }
   };
 
   const handleAddModule = async () => {
     if (!newModuleName.trim() || !user || !data) return;
     setIsSaving(true);
+    const newPosition = data.modules.length > 0 ? Math.max(...data.modules.map(m => m.position)) + 1 : 1;
     try {
-      const { error } = await supabase.from('modules').insert({ user_id: user.id, name: newModuleName.trim() }).select().single();
+      const { error } = await supabase.from('modules').insert({ user_id: user.id, name: newModuleName.trim(), position: newPosition }).select().single();
       if (error) throw error;
       toast({ title: "Module Added" });
       setNewModuleName("");
@@ -180,6 +226,22 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
       onDataChange();
     } catch (error: any) {
        toast({ variant: 'destructive', title: "Error", description: "Failed to add module."});
+    } finally {
+        setIsSaving(false);
+    }
+  };
+
+  const handleUpdateModule = async () => {
+    if (!updatedModuleName.trim() || !editingModule) return;
+    setIsSaving(true);
+    try {
+      const { error } = await supabase.from('modules').update({ name: updatedModuleName.trim() }).eq('id', editingModule.id);
+      if (error) throw error;
+      toast({ title: "Module Updated" });
+      setEditingModule(null);
+      onDataChange();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to update module." });
     } finally {
         setIsSaving(false);
     }
@@ -196,11 +258,50 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     }
   };
 
+  const handleReorderModule = async (moduleToMove: Module, direction: 'up' | 'down') => {
+    if (!data?.modules || isSaving) return;
+    
+    const orderedModules = [...data.modules].sort((a,b) => a.position - b.position);
+    const currentIndex = orderedModules.findIndex(m => m.id === moduleToMove.id);
+
+    if ((direction === 'up' && currentIndex === 0) || (direction === 'down' && currentIndex === orderedModules.length - 1)) {
+        return;
+    }
+
+    const otherIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    const otherModule = orderedModules[otherIndex];
+
+    const newModuleToMovePosition = otherModule.position;
+    const newOtherModulePosition = moduleToMove.position;
+
+    setIsSaving(true);
+    
+    // Perform two separate updates instead of one upsert
+    const { error: error1 } = await supabase
+        .from('modules')
+        .update({ position: newModuleToMovePosition })
+        .eq('id', moduleToMove.id);
+
+    const { error: error2 } = await supabase
+        .from('modules')
+        .update({ position: newOtherModulePosition })
+        .eq('id', otherModule.id);
+    
+    setIsSaving(false);
+
+    if (error1 || error2) {
+        toast({ variant: "destructive", title: "Reorder Failed", description: (error1?.message || error2?.message) });
+    } else {
+        onDataChange();
+    }
+  };
+
   const handleAddSubject = async () => {
     if (!newSubjectName.trim() || !user || !data) return;
     setIsSaving(true);
+    const newPosition = data.subjects.length > 0 ? Math.max(...data.subjects.map(s => s.position)) + 1 : 1;
     try {
-      const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim() }).select().single();
+      const { data: newSubject, error } = await supabase.from('subjects').insert({ user_id: user.id, name: newSubjectName.trim(), position: newPosition }).select().single();
       if (error) throw error;
       toast({ title: "Subject Added" });
       setNewSubjectName("");
@@ -227,6 +328,62 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     }
   }
 
+  const handleUpdateSubject = async () => {
+    if (!updatedSubjectName.trim() || !editingSubject || !data) return;
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
+        .from('subjects')
+        .update({ name: updatedSubjectName.trim() })
+        .eq('id', editingSubject.id);
+      if (error) throw error;
+      toast({ title: "Subject Updated" });
+      setEditingSubject(null);
+      onDataChange();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: "Error", description: "Failed to update subject." });
+    } finally {
+        setIsSaving(false);
+    }
+  };
+
+  const handleReorderSubject = async (subjectToMove: Subject, direction: 'up' | 'down') => {
+    if (!data?.subjects || isSaving) return;
+
+    const orderedSubjects = [...data.subjects].sort((a,b) => a.position - b.position);
+    const currentIndex = orderedSubjects.findIndex(s => s.id === subjectToMove.id);
+
+    if ((direction === 'up' && currentIndex === 0) || (direction === 'down' && currentIndex === orderedSubjects.length - 1)) {
+        return;
+    }
+
+    const otherIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    const otherSubject = orderedSubjects[otherIndex];
+    
+    const newSubjectToMovePosition = otherSubject.position;
+    const newOtherSubjectPosition = subjectToMove.position;
+
+    setIsSaving(true);
+
+    const { error: error1 } = await supabase
+        .from('subjects')
+        .update({ position: newSubjectToMovePosition })
+        .eq('id', subjectToMove.id);
+
+    const { error: error2 } = await supabase
+        .from('subjects')
+        .update({ position: newOtherSubjectPosition })
+        .eq('id', otherSubject.id);
+
+    setIsSaving(false);
+
+    if (error1 || error2) {
+        toast({ variant: "destructive", title: "Reorder Failed", description: (error1?.message || error2?.message) });
+    } else {
+        onDataChange();
+    }
+};
+
   const handleAddChapter = async () => {
     if (!newChapterName.trim() || !user || !chapterSubjectId || !data) {
        toast({ variant: 'destructive', title: "Error", description: "Please select a subject and enter a chapter name." });
@@ -249,6 +406,9 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
 
   const handleDeleteChapter = async (chapterId: number) => {
      if (!user || !data) return;
+    if (!confirm("Are you sure you want to delete this chapter? This will also delete its progress data.")) {
+        return;
+    }
     const { error } = await supabase.from('chapters').delete().eq('id', chapterId);
     if (error) {
       toast({ variant: 'destructive', title: "Error", description: "Failed to delete chapter." });
@@ -324,7 +484,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                             <SelectValue placeholder="Select a subject" />
                         </SelectTrigger>
                         <SelectContent>
-                            {data.subjects.map(subject => (
+                            {sortedSubjects.map(subject => (
                                 <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
                             ))}
                         </SelectContent>
@@ -375,13 +535,24 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                       </Dialog>
                   </div>
                 </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                    {data.modules.map(module => (
-                        <div key={module.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
-                           <span className="text-sm font-normal px-2">{module.name}</span>
+                <CardContent className="flex flex-col gap-2">
+                    {sortedModules.map((module, index) => (
+                        <div key={module.id} className="flex items-center justify-between gap-1 bg-secondary p-1 rounded-md">
+                           <span className="text-sm font-normal px-2 flex-1">{module.name}</span>
+                           <div className='flex items-center'>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderModule(module, 'up')} disabled={isSaving || index === 0}>
+                                <ArrowUp className="h-3 w-3" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderModule(module, 'down')} disabled={isSaving || index === sortedModules.length - 1}>
+                                <ArrowDown className="h-3 w-3" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingModule(module)}>
+                                <Edit className="h-3 w-3" />
+                            </Button>
                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteModule(module.id)}>
                                 <Trash className="h-3 w-3" />
                            </Button>
+                           </div>
                         </div>
                     ))}
                 </CardContent>
@@ -413,13 +584,24 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                {data.subjects.map(subject => (
-                  <div key={subject.id} className="flex items-center gap-1 bg-secondary p-1 rounded-md">
-                    <span className="text-sm font-normal px-2">{subject.name}</span>
-                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteSubject(subject.id)}>
-                      <Trash className="h-3 w-3" />
-                    </Button>
+              <CardContent className="flex flex-col gap-2">
+                {sortedSubjects.map((subject, index) => (
+                  <div key={subject.id} className="flex items-center justify-between gap-1 bg-secondary p-1 rounded-md">
+                    <span className="text-sm font-normal px-2 flex-1">{subject.name}</span>
+                    <div className='flex items-center'>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderSubject(subject, 'up')} disabled={isSaving || index === 0}>
+                        <ArrowUp className="h-3 w-3" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderSubject(subject, 'down')} disabled={isSaving || index === sortedSubjects.length - 1}>
+                        <ArrowDown className="h-3 w-3" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingSubject(subject)}>
+                        <Edit className="h-3 w-3" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDeleteSubject(subject.id)}>
+                        <Trash className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </CardContent>
@@ -444,6 +626,54 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setEditingChapter(null)} disabled={isSaving}>Cancel</Button>
                     <Button onClick={handleUpdateChapter} disabled={isSaving}>
+                      {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Save Changes
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        
+        <Dialog open={isEditSubjectOpen} onOpenChange={(isOpen) => !isOpen && setEditingSubject(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Subject Name</DialogTitle>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <Label htmlFor="edit-subject-name">Subject Name</Label>
+                    <Input 
+                        id="edit-subject-name"
+                        value={updatedSubjectName}
+                        onChange={(e) => setUpdatedSubjectName(e.target.value)}
+                        disabled={isSaving}
+                    />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setEditingSubject(null)} disabled={isSaving}>Cancel</Button>
+                    <Button onClick={handleUpdateSubject} disabled={isSaving}>
+                      {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Save Changes
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        
+        <Dialog open={isEditModuleOpen} onOpenChange={(isOpen) => !isOpen && setEditingModule(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Module Name</DialogTitle>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <Label htmlFor="edit-module-name">Module Name</Label>
+                    <Input 
+                        id="edit-module-name"
+                        value={updatedModuleName}
+                        onChange={(e) => setUpdatedModuleName(e.target.value)}
+                        disabled={isSaving}
+                    />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setEditingModule(null)} disabled={isSaving}>Cancel</Button>
+                    <Button onClick={handleUpdateModule} disabled={isSaving}>
                       {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Save Changes
                     </Button>
@@ -488,7 +718,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                                                 <SelectValue placeholder="Select a subject" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {data.subjects.map(subject => (
+                                                {sortedSubjects.map(subject => (
                                                     <SelectItem key={subject.id} value={String(subject.id)}>{subject.name}</SelectItem>
                                                 ))}
                                             </SelectContent>
@@ -510,17 +740,17 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                         )}
                     </div>
                 </TableHead>
-                {data.modules.map(module => (
+                {sortedModules.map(module => (
                     <TableHead key={module.id} className="text-center font-bold">{module.name}</TableHead>
                 ))}
-                {!isReadOnly && <TableHead className="w-24"></TableHead>}
+                {!isReadOnly && <TableHead className="w-24 text-right">Actions</TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {activeChapters.map(chapter => (
                     <TableRow key={chapter.id}>
                         <TableCell className="sticky left-0 bg-background z-10 font-medium">{chapter.name}</TableCell>
-                        {data.modules.map(module => {
+                        {sortedModules.map(module => {
                           const progressItem = (data.progress || []).find(p => p.chapter_id === chapter.id && p.module_id === module.id);
                           const isChecked = !!progressItem?.completed;
                           return (
@@ -534,13 +764,15 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                           )
                         })}
                         {!isReadOnly && (
-                          <TableCell className="flex items-center gap-1">
-                              <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => setEditingChapter(chapter)}>
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDeleteChapter(chapter.id)}>
-                                <Trash className="h-4 w-4" />
-                              </Button>
+                          <TableCell>
+                            <div className="flex items-center justify-end gap-0">
+                                <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => setEditingChapter(chapter)}>
+                                    <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDeleteChapter(chapter.id)}>
+                                    <Trash className="h-4 w-4" />
+                                </Button>
+                            </div>
                           </TableCell>
                         )}
                     </TableRow>
