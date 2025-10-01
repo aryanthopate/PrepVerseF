@@ -20,7 +20,9 @@ import {
   Plus,
   Edit,
   Bell,
-  Menu
+  Menu,
+  BrainCircuit,
+  CalendarClock,
 } from "lucide-react";
 
 export {
@@ -42,5 +44,7 @@ export {
   Plus,
   Edit,
   Bell,
-  Menu
+  Menu,
+  BrainCircuit,
+  CalendarClock,
 };
