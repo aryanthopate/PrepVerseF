@@ -1000,3 +1000,97 @@ $$;
 GRANT EXECUTE ON FUNCTION public.get_revision_data(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.add_revision_log(uuid, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_latest_revision_log(uuid, integer) TO authenticated;
+
+
+
+5th
+
+
+-- First, enable Row Level Security on the progress table if it's not already.
+ALTER TABLE public.progress ENABLE ROW LEVEL SECURITY;
+
+-- Drop all the conflicting policies I asked you to add, and your original one, to start clean.
+DROP POLICY IF EXISTS "Allow authenticated users to read their own progress" ON public.progress;
+DROP POLICY IF EXISTS "Allow authenticated users to insert their own progress" ON public.progress;
+DROP POLICY IF EXISTS "Allow authenticated users to update their own progress" ON public.progress;
+DROP POLICY IF EXISTS "Allow authenticated users to delete their own progress" ON public.progress;
+DROP POLICY IF EXISTS "Users can manage their own progress." ON public.progress; -- Dropping your old one too, just in case.
+
+-- Create ONE SINGLE policy for all actions (SELECT, INSERT, UPDATE, DELETE).
+-- This is simpler and will correctly handle the "upsert" operation.
+CREATE POLICY "Users can manage their own progress"
+ON public.progress
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+
+
+6th
+
+
+-- Add the 'position' column to the 'subjects' table if it doesn't exist.
+ALTER TABLE public.subjects ADD COLUMN IF NOT EXISTS "position" integer NOT NULL DEFAULT 0;
+
+-- Backfill positions for existing subjects.
+DO $$
+DECLARE
+    rec RECORD;
+BEGIN
+    FOR rec IN SELECT DISTINCT user_id FROM public.subjects LOOP
+        WITH ordered_subjects AS (
+            SELECT id, ROW_NUMBER() OVER (ORDER BY created_at) as rn
+            FROM public.subjects WHERE user_id = rec.user_id
+        )
+        UPDATE public.subjects s SET position = o.rn
+        FROM ordered_subjects o
+        WHERE s.id = o.id AND s.user_id = rec.user_id;
+    END LOOP;
+END $$;
+
+-- Drop all old policies on the 'subjects' table to prevent conflicts.
+DROP POLICY IF EXISTS "Users can manage their own subjects" ON public.subjects;
+DROP POLICY IF EXISTS "Allow users to read their own subjects" ON public.subjects;
+DROP POLICY IF EXISTS "Allow users to insert their own subjects" ON public.subjects;
+DROP POLICY IF EXISTS "Allow users to update their own subjects" ON public.subjects;
+DROP POLICY IF EXISTS "Allow users to delete their own subjects" ON public.subjects;
+
+-- Create specific, correct policies for the 'subjects' table.
+CREATE POLICY "Allow users to SELECT their own subjects" ON public.subjects FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Allow users to INSERT their own subjects" ON public.subjects FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow users to UPDATE their own subjects" ON public.subjects FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow users to DELETE their own subjects" ON public.subjects FOR DELETE USING (auth.uid() = user_id);
+
+-- ================================================================= --
+
+-- Add the 'position' column to the 'modules' table if it doesn't exist.
+ALTER TABLE public.modules ADD COLUMN IF NOT EXISTS "position" integer NOT NULL DEFAULT 0;
+
+-- Backfill positions for existing modules.
+DO $$
+DECLARE
+    rec RECORD;
+BEGIN
+    FOR rec IN SELECT DISTINCT user_id FROM public.modules LOOP
+        WITH ordered_modules AS (
+            SELECT id, ROW_NUMBER() OVER (ORDER BY created_at) as rn
+            FROM public.modules WHERE user_id = rec.user_id
+        )
+        UPDATE public.modules m SET position = o.rn
+        FROM ordered_modules o
+        WHERE m.id = o.id AND m.user_id = rec.user_id;
+    END LOOP;
+END $$;
+
+-- Drop all old policies on the 'modules' table to prevent conflicts.
+DROP POLICY IF EXISTS "Users can manage their own modules" ON public.modules;
+DROP POLICY IF EXISTS "Allow users to read their own modules" ON public.modules;
+DROP POLICY IF EXISTS "Allow users to insert their own modules" ON public.modules;
+DROP POLICY IF EXISTS "Allow users to update their own modules" ON public.modules;
+DROP POLICY IF EXISTS "Allow users to delete their own modules" ON public.modules;
+
+-- Create specific, correct policies for the 'modules' table.
+CREATE POLICY "Allow users to SELECT their own modules" ON public.modules FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Allow users to INSERT their own modules" ON public.modules FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow users to UPDATE their own modules" ON public.modules FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow users to DELETE their own modules" ON public.modules FOR DELETE USING (auth.uid() = user_id);
