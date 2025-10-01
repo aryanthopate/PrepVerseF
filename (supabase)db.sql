@@ -1094,3 +1094,21 @@ CREATE POLICY "Allow users to SELECT their own modules" ON public.modules FOR SE
 CREATE POLICY "Allow users to INSERT their own modules" ON public.modules FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Allow users to UPDATE their own modules" ON public.modules FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Allow users to DELETE their own modules" ON public.modules FOR DELETE USING (auth.uid() = user_id);
+
+
+
+
+7th
+
+-- Add a 'color' column to the 'subjects' table if it doesn't already exist.
+-- This will store the custom color for each subject.
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT *
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'subjects' AND column_name = 'color')
+  THEN
+    ALTER TABLE "public"."subjects" ADD COLUMN "color" text;
+  END IF;
+END $$;
+
