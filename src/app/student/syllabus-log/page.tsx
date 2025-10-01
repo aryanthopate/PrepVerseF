@@ -138,7 +138,7 @@ export default function RevisionLogPage() {
                     </CardHeader>
                 </Card>
 
-                <Accordion type="multiple" defaultValue={data.subjects.map(s => `subject-${s.id}`)} className="w-full space-y-4">
+                <Accordion type="multiple" className="w-full space-y-4">
                     {data.subjects.map(subject => (
                         <AccordionItem value={`subject-${subject.id}`} key={subject.id} className="border rounded-lg overflow-hidden">
                            <Card className="border-0">
