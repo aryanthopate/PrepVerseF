@@ -14,6 +14,7 @@ export interface Subject {
     id: number;
     user_id: string;
     name: string;
+    position: number;
     created_at: string;
 }
 
@@ -29,6 +30,7 @@ export interface Module {
     id: number;
     user_id: string;
     name: string;
+    position: number;
     created_at: string;
 }
 
