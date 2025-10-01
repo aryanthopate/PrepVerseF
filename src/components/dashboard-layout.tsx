@@ -16,6 +16,9 @@ import {
   ClipboardList,
   Share2,
   Settings,
+  CalendarClock,
+  Menu,
+  Bell,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -51,6 +54,8 @@ import { ThemeToggle } from "./theme-toggle";
 import { Textarea } from "./ui/textarea";
 import { UpcomingTestsNotice } from "./upcoming-tests-notice";
 import { PastTestsNotice } from "./past-tests-notice";
+import { TodaySchedulePopover, useTodaySchedule } from "./today-schedule-popover";
+import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -60,6 +65,7 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const { isNextTaskSoon } = useTodaySchedule();
 
   const isParent = userRole === "parent";
 
@@ -90,10 +96,16 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
       ],
     },
     {
+      group: "PLANNING",
+      items: [
+        { href: "/student/goal", icon: Target, label: "Daily Goals" },
+        { href: "/student/timetable", icon: CalendarClock, label: "Timetable" }
+      ],
+    },
+    {
       group: "ANALYTICS",
       items: [
         { href: "/student/progress", icon: Target, label: "Progress Grid" },
-        { href: "/student/goal", icon: Target, label: "Today's Goal" },
         { href: "/student/questions", icon: HelpCircle, label: "Questions Log" },
         { href: "/student/tests", icon: BarChart, label: "Tests" },
         { href: "/student/revision-log", icon: ClipboardList, label: "Revision Log" },
@@ -179,7 +191,10 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
             <h1 className="text-2xl font-semibold tracking-tight">{getPageTitle()}</h1>
           </div>
           <div className="flex items-center gap-2">
-            {userRole === 'student' && <UpcomingTestsNotice />}
+             <div className="hidden md:flex items-center gap-2">
+              {userRole === 'student' && <TodaySchedulePopover isNextTaskSoon={isNextTaskSoon} />}
+              {userRole === 'student' && <UpcomingTestsNotice />}
+             </div>
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -212,6 +227,30 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {userRole === 'student' && (
+              <Sheet>
+                <SheetTrigger asChild>
+                    <Button variant="ghost" size="icon" className="md:hidden">
+                        <Menu className="h-5 w-5" />
+                        <span className="sr-only">Open Actions Menu</span>
+                    </Button>
+                </SheetTrigger>
+                <SheetContent>
+                    <div className="grid gap-4 py-6">
+                       <h4 className="font-medium text-lg">Quick Actions</h4>
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                           <p className="font-medium">Today's Schedule</p>
+                           <TodaySchedulePopover isNextTaskSoon={isNextTaskSoon} />
+                        </div>
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                           <p className="font-medium">Upcoming Tests</p>
+                           <UpcomingTestsNotice />
+                        </div>
+                    </div>
+                </SheetContent>
+              </Sheet>
+            )}
           </div>
         </header>
         <main className="flex-1 p-4 sm:px-6 sm:py-4">
