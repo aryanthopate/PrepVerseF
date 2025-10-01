@@ -21,7 +21,7 @@ interface RevisionChapter {
 interface RevisionSubject {
     id: number;
     name: string;
-    chapters: RevisionChapter[];
+    chapters: RevisionChapter[] | null;
 }
 
 interface RevisionData {
@@ -63,6 +63,7 @@ export default function RevisionLogPage() {
             if (!currentData || !currentData.subjects) return currentData;
 
             const newSubjects = currentData.subjects.map(subject => {
+                if (!subject.chapters) return subject;
                 const newChapters = subject.chapters.map(chapter => {
                     if (chapter.id === chapterId) {
                         const newCount = Math.max(0, chapter.revision_count + increment);
@@ -91,7 +92,7 @@ export default function RevisionLogPage() {
     const subjectRevisionTotals = useMemo(() => {
         if (!data?.subjects) return {};
         return data.subjects.reduce((acc, subject) => {
-            const total = subject.chapters.reduce((sum, chapter) => sum + chapter.revision_count, 0);
+            const total = (subject.chapters || []).reduce((sum, chapter) => sum + chapter.revision_count, 0);
             acc[subject.id] = total;
             return acc;
         }, {} as Record<number, number>);
@@ -155,8 +156,8 @@ export default function RevisionLogPage() {
                            </Card>
                             <AccordionContent>
                                 <div className="border-t">
-                                    {subject.chapters.length > 0 ? (
-                                        subject.chapters.map(chapter => (
+                                    {(subject.chapters || []).length > 0 ? (
+                                        (subject.chapters || []).map(chapter => (
                                             <div key={chapter.id} className="flex items-center justify-between p-4 border-b last:border-b-0">
                                                 <p className="font-medium">{chapter.name}</p>
                                                 <div className="flex items-center gap-2">
