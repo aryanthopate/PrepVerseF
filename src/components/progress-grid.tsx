@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useTransition } from 'react';
 import { supabase } from '@/lib/supabase-client';
 import { useAuth } from '@/context/auth-context';
 import {
@@ -39,11 +39,11 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Trash, PlusCircle, Plus, Edit, Loader2 } from 'lucide-react';
+import { Trash, PlusCircle, Plus, Edit, Loader2, BrainCircuit } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Chapter, ProgressData } from '@/hooks/use-progress-data';
 import { ExamSetupDialog } from './exam-setup-dialog';
-
+import { generateChapters } from '@/ai/flows/generate-chapters-flow';
 
 type ProgressGridProps = {
   initialData: ProgressData | null;
@@ -71,6 +71,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
   const [isEditChapterOpen, setEditChapterOpen] = useState(false);
   const [updatedChapterName, setUpdatedChapterName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isGenerating, startGeneratingTransition] = useTransition();
 
   useEffect(() => {
     setData(initialData);
@@ -92,72 +93,78 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         setUpdatedChapterName("");
     }
   }, [editingChapter]);
-
-  const activeChapters = useMemo(() => {
-    if (!activeSubjectId) return [];
-    return (data?.chapters || []).filter(c => c.subject_id === activeSubjectId);
-  }, [data?.chapters, activeSubjectId]);
   
   const activeSubject = useMemo(() => {
     if (!activeSubjectId) return null;
     return (data?.subjects || []).find(s => s.id === activeSubjectId);
   }, [data?.subjects, activeSubjectId]);
 
+  const activeChapters = useMemo(() => {
+    if (!activeSubjectId) return [];
+    return (data?.chapters || []).filter(c => c.subject_id === activeSubjectId);
+  }, [data?.chapters, activeSubjectId]);
+
+
   if (!data || !data.exam_setting) {
     return <ExamSetupDialog onSetupComplete={onDataChange} />;
   }
 
-  const handleCheckboxChange = async (chapterId: number, moduleId: number, currentState: boolean) => {
-    if (isReadOnly || !user || !data) return;
-  
-    const newCompletedState = !currentState;
-    
+  const handleCheckboxChange = async (chapterId: number, moduleId: number) => {
+    if (isReadOnly || !user) return;
+
+    // Find the current state for optimistic update
+    const currentProgress = (data?.progress || []).find(
+      p => p.chapter_id === chapterId && p.module_id === moduleId
+    );
+    const newCompletedState = !currentProgress?.completed;
+
     // Optimistic UI update
     setData(currentData => {
-        if (!currentData) return null;
-        
-        let progressFound = false;
-        const progressArray = currentData.progress || [];
-        const updatedProgress = progressArray.map(p => {
-            if (p.chapter_id === chapterId && p.module_id === moduleId) {
-                progressFound = true;
-                return { ...p, completed: newCompletedState, completed_at: newCompletedState ? new Date().toISOString() : null };
-            }
-            return p;
-        });
+      if (!currentData) return null;
+      
+      const progressArray = currentData.progress || [];
+      const existingIndex = progressArray.findIndex(
+        p => p.chapter_id === chapterId && p.module_id === moduleId
+      );
 
-        if (!progressFound) {
-            const newProgressItem = {
-                id: Date.now(), 
+      if (existingIndex !== -1) {
+        const updatedProgress = [...progressArray];
+        updatedProgress[existingIndex] = {
+          ...updatedProgress[existingIndex],
+          completed: newCompletedState
+        };
+        return { ...currentData, progress: updatedProgress };
+      } else {
+        const newProgressItem = {
+          id: Date.now(), // Temporary ID
+          user_id: user.id,
+          chapter_id: chapterId,
+          module_id: moduleId,
+          completed: newCompletedState,
+          created_at: new Date().toISOString(),
+        };
+        return { ...currentData, progress: [...progressArray, newProgressItem] };
+      }
+    });
+
+    const { error } = await supabase
+        .from('progress')
+        .upsert(
+            {
                 user_id: user.id,
                 chapter_id: chapterId,
                 module_id: moduleId,
-                completed: newCompletedState,
-                created_at: new Date().toISOString(),
-                completed_at: newCompletedState ? new Date().toISOString() : null
-            };
-            return {
-                ...currentData,
-                progress: [...updatedProgress, newProgressItem]
-            };
-        }
+                completed: newCompletedState
+            },
+            {
+                onConflict: 'user_id, chapter_id, module_id',
+            }
+        );
 
-        return { ...currentData, progress: updatedProgress };
-    });
-  
-    const { error } = await supabase.from('progress').upsert({
-      user_id: user.id,
-      chapter_id: chapterId,
-      module_id: moduleId,
-      completed: newCompletedState,
-      completed_at: newCompletedState ? new Date().toISOString() : null
-    }, { onConflict: 'user_id, chapter_id, module_id' });
-  
     if (error) {
-      toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress." });
-      onDataChange(); 
-    } else {
-      onDataChange();
+        toast({ variant: 'destructive', title: "Sync Error", description: "Failed to save progress. Reverting." });
+        // Revert UI on error by refetching original data
+        onDataChange();
     }
   };
 
@@ -270,6 +277,28 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
     }
   };
 
+  const handleGenerateChapters = async () => {
+    if (!activeSubject || !data.exam_setting || !user) return;
+
+    startGeneratingTransition(async () => {
+      toast({ title: '🤖 Generating chapters...', description: `Finding chapters for ${activeSubject.name}. Please wait.` });
+      try {
+        await generateChapters({
+          userId: user.id,
+          subjectId: activeSubject.id,
+          subjectName: activeSubject.name,
+          examName: data.exam_setting.exam_name,
+          existingChapters: activeChapters.map(c => c.name)
+        });
+        toast({ title: '✅ Chapters Added!', description: `New chapters have been added to ${activeSubject.name}.` });
+        onDataChange();
+      } catch (error: any) {
+        console.error('Chapter generation failed:', error);
+        toast({ variant: 'destructive', title: 'Chapter Generation Failed', description: error.message });
+      }
+    });
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -279,6 +308,16 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                 <CardDescription>Track your progress for each module within a chapter.</CardDescription>
             </div>
             <div className="flex items-center gap-2">
+                {!isReadOnly && activeSubject && user && (
+                  <Button variant="outline" size="sm" onClick={handleGenerateChapters} disabled={isGenerating}>
+                    {isGenerating ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <BrainCircuit className="h-4 w-4 mr-2" />
+                    )}
+                    Generate Chapters
+                  </Button>
+                )}
                 {data.subjects.length > 0 && activeSubjectId && (
                     <Select onValueChange={(val) => setActiveSubjectId(Number(val))} value={String(activeSubjectId)}>
                         <SelectTrigger className="w-48">
@@ -428,6 +467,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
                                 <DialogTrigger asChild>
                                     <Button 
                                       variant="outline"
+                                      size="sm"
                                       onClick={() => {
                                         setChapterSubjectId(activeSubjectId);
                                       }}
@@ -478,35 +518,32 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
             </TableHeader>
             <TableBody>
                 {activeChapters.map(chapter => (
-                <TableRow key={chapter.id}>
-                    <TableCell className="font-medium sticky left-0 bg-background z-10">
-                        {chapter.name}
-                    </TableCell>
-                    {data.modules.map(module => {
-                      const progressItem = (data.progress || []).find(p => p.chapter_id === chapter.id && p.module_id === module.id);
-                      const isChecked = !!progressItem?.completed;
-                      return (
-                        <TableCell key={module.id} className="text-center">
-                            <Checkbox
-                              checked={isChecked}
-                              onCheckedChange={() => handleCheckboxChange(chapter.id, module.id, isChecked)}
-                              disabled={isReadOnly}
-                              aria-label={`Mark ${module.name} as complete for ${chapter.name}`}
-                            />
-                        </TableCell>
-                      )
-                    })}
-                    {!isReadOnly && (
-                      <TableCell className="flex items-center gap-1">
-                          <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => setEditingChapter(chapter)}>
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDeleteChapter(chapter.id)}>
-                            <Trash className="h-4 w-4" />
-                          </Button>
-                      </TableCell>
-                    )}
-                </TableRow>
+                    <TableRow key={chapter.id}>
+                        <TableCell className="sticky left-0 bg-background z-10 font-medium">{chapter.name}</TableCell>
+                        {data.modules.map(module => {
+                          const progressItem = (data.progress || []).find(p => p.chapter_id === chapter.id && p.module_id === module.id);
+                          const isChecked = !!progressItem?.completed;
+                          return (
+                            <TableCell key={module.id} className="text-center">
+                                <Checkbox
+                                  checked={isChecked}
+                                  onCheckedChange={() => handleCheckboxChange(chapter.id, module.id)}
+                                  disabled={isReadOnly}
+                                />
+                            </TableCell>
+                          )
+                        })}
+                        {!isReadOnly && (
+                          <TableCell className="flex items-center gap-1">
+                              <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => setEditingChapter(chapter)}>
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDeleteChapter(chapter.id)}>
+                                <Trash className="h-4 w-4" />
+                              </Button>
+                          </TableCell>
+                        )}
+                    </TableRow>
                 ))}
             </TableBody>
             </Table>
@@ -514,7 +551,7 @@ export function ProgressGrid({ initialData, onDataChange, isReadOnly = false }: 
         {activeChapters.length === 0 && (
           <div className="text-center text-muted-foreground p-8">
             <p>No chapters found for {activeSubject?.name}.</p>
-            <p>Click 'Add Chapter' in the table header to get started.</p>
+            {!isReadOnly && <p>Click 'Add Chapter' or 'Generate Chapters' to get started.</p>}
           </div>
         )}
       </CardContent>
