@@ -8,7 +8,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "./ui/skeleton";
-import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { useState } from "react";
 
 export function MarketingHeader() {
@@ -39,18 +39,26 @@ export function MarketingHeader() {
 
   const navLinks = (
     <>
-        <Button variant="ghost" asChild>
-            <Link href="/features" onClick={handleLinkClick}>Features</Link>
-        </Button>
-        <Button variant="ghost" asChild>
-            <Link href="/how-to-use" onClick={handleLinkClick}>How to Use</Link>
-        </Button>
-        <Button variant="ghost" asChild>
-            <Link href="/about" onClick={handleLinkClick}>About Us</Link>
-        </Button>
-        <Button variant="ghost" asChild>
-            <Link href="/contact" onClick={handleLinkClick}>Contact</Link>
-        </Button>
+        <SheetClose asChild>
+            <Button variant="ghost" asChild>
+                <Link href="/features" onClick={handleLinkClick}>Features</Link>
+            </Button>
+        </SheetClose>
+        <SheetClose asChild>
+            <Button variant="ghost" asChild>
+                <Link href="/how-to-use" onClick={handleLinkClick}>How to Use</Link>
+            </Button>
+        </SheetClose>
+        <SheetClose asChild>
+            <Button variant="ghost" asChild>
+                <Link href="/about" onClick={handleLinkClick}>About Us</Link>
+            </Button>
+        </SheetClose>
+        <SheetClose asChild>
+            <Button variant="ghost" asChild>
+                <Link href="/contact" onClick={handleLinkClick}>Contact</Link>
+            </Button>
+        </SheetClose>
     </>
   );
 
@@ -61,25 +69,33 @@ export function MarketingHeader() {
     </div>
   ) : user ? (
     <>
-      <Button variant="ghost" onClick={handleDashboardClick}>
-         <LayoutDashboard className="mr-2 h-4 w-4" />
-        Go to Dashboard
-      </Button>
-      <Button onClick={handleLogout} variant="outline">
-        <LogOut className="mr-2 h-4 w-4"/>
-        Logout
-      </Button>
+      <SheetClose asChild>
+        <Button variant="ghost" onClick={handleDashboardClick}>
+          <LayoutDashboard className="mr-2 h-4 w-4" />
+          Go to Dashboard
+        </Button>
+      </SheetClose>
+      <SheetClose asChild>
+        <Button onClick={handleLogout} variant="outline">
+          <LogOut className="mr-2 h-4 w-4"/>
+          Logout
+        </Button>
+      </SheetClose>
     </>
   ) : (
     <>
-      <Button variant="ghost" asChild>
-        <Link href="/login" onClick={handleLinkClick}>Login</Link>
-      </Button>
-      <Button asChild className="group bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleLinkClick}>
-        <Link href="/signup">
-          Get Started <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-        </Link>
-      </Button>
+      <SheetClose asChild>
+        <Button variant="ghost" asChild>
+          <Link href="/login" onClick={handleLinkClick}>Login</Link>
+        </Button>
+      </SheetClose>
+      <SheetClose asChild>
+        <Button asChild className="group bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleLinkClick}>
+          <Link href="/signup">
+            Get Started <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </Button>
+      </SheetClose>
     </>
   );
 
@@ -91,7 +107,10 @@ export function MarketingHeader() {
           <span>PrepVerse</span>
         </Link>
         <div className="hidden md:flex items-center gap-2">
-            {navLinks}
+            <Button variant="ghost" asChild><Link href="/features">Features</Link></Button>
+            <Button variant="ghost" asChild><Link href="/how-to-use">How to Use</Link></Button>
+            <Button variant="ghost" asChild><Link href="/about">About Us</Link></Button>
+            <Button variant="ghost" asChild><Link href="/contact">Contact</Link></Button>
             <div className="w-px h-6 bg-border mx-2"></div>
             <ThemeToggle />
             {authButtons}
