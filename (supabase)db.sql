@@ -1247,3 +1247,144 @@ BEGIN
     END IF;
 END;
 $$;
+
+
+
+
+
+9th 
+
+
+-- Create table for storing study session history
+CREATE TABLE IF NOT EXISTS public.study_sessions (
+    id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    start_time timestamptz NOT NULL,
+    end_time timestamptz NOT NULL,
+    duration integer NOT NULL, -- Duration in seconds
+    goal_duration integer, -- Optional goal for the session in minutes
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Add RLS policy for study_sessions
+CREATE POLICY "Users can manage their own study sessions"
+ON public.study_sessions
+FOR ALL
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+-- Enable RLS
+ALTER TABLE public.study_sessions ENABLE ROW LEVEL SECURITY;
+
+-- Create a function to get all focus zone data for a user
+CREATE OR REPLACE FUNCTION get_focus_zone_data(p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN (
+        SELECT json_build_object(
+            'sessions', COALESCE(json_agg(
+                json_build_object(
+                    'id', s.id,
+                    'start_time', s.start_time,
+                    'end_time', s.end_time,
+                    'duration', s.duration,
+                    'goal_duration', s.goal_duration
+                ) ORDER BY s.start_time DESC
+            ), '[]'::json)
+        )
+        FROM study_sessions s
+        WHERE s.user_id = p_user_id
+    );
+END;
+$$;
+
+
+10th
+
+-- Add subject and chapter columns to the study_sessions table
+ALTER TABLE public.study_sessions
+ADD COLUMN subject_id bigint REFERENCES public.subjects(id) ON DELETE SET NULL,
+ADD COLUMN chapter_id bigint REFERENCES public.chapters(id) ON DELETE SET NULL;
+
+-- Update the get_focus_zone_data function to include new data
+CREATE OR REPLACE FUNCTION get_focus_zone_data(p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    sessions_data json;
+    subjects_data json;
+    chapters_data json;
+BEGIN
+    SELECT json_agg(
+        json_build_object(
+            'id', s.id,
+            'start_time', s.start_time,
+            'end_time', s.end_time,
+            'duration', s.duration,
+            'goal_duration', s.goal_duration,
+            'subject_id', s.subject_id,
+            'chapter_id', s.chapter_id
+        ) ORDER BY s.start_time DESC
+    )
+    INTO sessions_data
+    FROM study_sessions s
+    WHERE s.user_id = p_user_id;
+
+    SELECT json_agg(json_build_object('id', id, 'name', name))
+    INTO subjects_data
+    FROM subjects
+    WHERE user_id = p_user_id;
+
+    SELECT json_agg(json_build_object('id', id, 'name', name, 'subject_id', subject_id))
+    INTO chapters_data
+    FROM chapters
+    WHERE user_id = p_user_id;
+
+    RETURN json_build_object(
+        'sessions', COALESCE(sessions_data, '[]'::json),
+        'subjects', COALESCE(subjects_data, '[]'::json),
+        'chapters', COALESCE(chapters_data, '[]'::json)
+    );
+END;
+$$;
+
+
+11th
+
+CREATE OR REPLACE FUNCTION delete_study_session(p_session_id bigint, p_user_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM public.study_sessions
+    WHERE id = p_session_id AND user_id = p_user_id;
+END;
+$$;
+
+
+12th
+
+CREATE OR REPLACE FUNCTION update_study_session(
+    p_session_id bigint,
+    p_user_id uuid,
+    p_duration integer,
+    p_subject_id bigint,
+    p_chapter_id bigint
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE public.study_sessions
+    SET
+        duration = p_duration,
+        subject_id = p_subject_id,
+        chapter_id = p_chapter_id
+    WHERE
+        id = p_session_id AND user_id = p_user_id;
+END;
+$$;
