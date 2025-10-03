@@ -1,9 +1,11 @@
+
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/context/auth-context";
 import { ThemeProvider } from "@/components/theme-provider";
+import { FocusZoneProvider } from "@/context/focus-zone-context";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -27,11 +29,15 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            {children}
-            <Toaster />
+            <FocusZoneProvider>
+              {children}
+              <Toaster />
+            </FocusZoneProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
   );
 }
+
+    
