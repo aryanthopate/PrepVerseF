@@ -36,7 +36,9 @@ export default function AboutPage() {
         <section className="w-full pt-24 pb-20 md:pt-32 md:pb-28 bg-muted/20">
           <div className="container text-center animate-fade-in-down">
             <h1 className="text-4xl font-extrabold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl">
-              About PrepVerse
+              <span className="bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
+                About PrepVerse
+              </span>
             </h1>
             <p className="mx-auto mt-6 max-w-[700px] text-muted-foreground md:text-xl">
               We are on a mission to empower students and parents by providing the tools and insights needed for academic success.
