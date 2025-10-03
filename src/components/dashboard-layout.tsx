@@ -19,6 +19,7 @@ import {
   CalendarClock,
   Menu,
   Bell,
+  Timer,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -56,6 +57,7 @@ import { UpcomingTestsNotice } from "./upcoming-tests-notice";
 import { PastTestsNotice } from "./past-tests-notice";
 import { TodaySchedulePopover, useTodaySchedule } from "./today-schedule-popover";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
+import { FloatingFocusTimer } from "./floating-focus-timer";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -99,7 +101,8 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
       group: "PLANNING",
       items: [
         { href: "/student/goal", icon: Target, label: "Daily Goals" },
-        { href: "/student/timetable", icon: CalendarClock, label: "Timetable" }
+        { href: "/student/timetable", icon: CalendarClock, label: "Timetable" },
+        { href: "/student/focus-zone", icon: Timer, label: "Focus Zone" },
       ],
     },
     {
@@ -255,9 +258,16 @@ export function DashboardLayout({ children, userRole }: DashboardLayoutProps) {
         </header>
         <main className="flex-1 p-4 sm:px-6 sm:py-4">
           {children}
-          {userRole === 'student' && <PastTestsNotice />}
+          {userRole === 'student' && (
+            <>
+              <PastTestsNotice />
+              <FloatingFocusTimer />
+            </>
+          )}
         </main>
       </SidebarInset>
     </SidebarProvider>
   );
 }
+
+    
