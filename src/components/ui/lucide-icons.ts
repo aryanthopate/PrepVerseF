@@ -23,6 +23,7 @@ import {
   Menu,
   BrainCircuit,
   CalendarClock,
+  Timer,
 } from "lucide-react";
 
 export {
@@ -47,4 +48,5 @@ export {
   Menu,
   BrainCircuit,
   CalendarClock,
+  Timer,
 };
