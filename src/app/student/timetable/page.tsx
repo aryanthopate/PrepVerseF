@@ -30,6 +30,15 @@ interface ScheduleData {
     overrides: (ScheduleItem & { date: string })[];
 }
 
+const TimeDisplay = ({ timeStr }: { timeStr: string }) => {
+    if (!timeStr) return null;
+    const [hour, minute] = timeStr.split(':').map(Number);
+    const date = new Date();
+    date.setHours(hour, minute);
+    return <span className="font-mono text-sm">{format(date, 'h:mm a')}</span>;
+};
+
+
 export default function TimetablePage() {
     const { user } = useAuth();
     const { toast } = useToast();
@@ -91,7 +100,7 @@ export default function TimetablePage() {
     const handleAddItem = (type: 'default' | 'override') => {
         const schedule = type === 'default' ? defaultSchedule : overrideSchedule;
         const setSchedule = type === 'default' ? setDefaultSchedule : setOverrideSchedule;
-        setSchedule([...schedule, { start_time: '00:00', end_time: '00:00', activity: '' }]);
+        setSchedule([...schedule, { start_time: '09:00', end_time: '10:00', activity: '' }]);
     };
     
     const handleRemoveItem = (index: number, type: 'default' | 'override') => {
@@ -134,12 +143,27 @@ export default function TimetablePage() {
     
     const renderSchedule = (schedule: ScheduleItem[], isEditing: boolean, type: 'default' | 'override') => (
         <div className="space-y-3">
+            {isEditing && (
+                <p className="text-xs text-muted-foreground text-center bg-muted p-2 rounded-md">
+                    Please enter time in 24-hour format (e.g., 14:00 for 2 PM).
+                </p>
+            )}
             {schedule.map((item, index) => (
-                <div key={index} className="flex items-center gap-2 p-2 rounded-md bg-muted/50">
-                    <Input type="time" value={item.start_time} onChange={(e) => handleUpdateItem(index, 'start_time', e.target.value, type)} readOnly={!isEditing} className="w-24 bg-background read-only:border-transparent"/>
-                    <span className="text-muted-foreground">-</span>
-                    <Input type="time" value={item.end_time} onChange={(e) => handleUpdateItem(index, 'end_time', e.target.value, type)} readOnly={!isEditing} className="w-24 bg-background read-only:border-transparent"/>
-                    <Input placeholder="Activity..." value={item.activity} onChange={(e) => handleUpdateItem(index, 'activity', e.target.value, type)} readOnly={!isEditing} className="bg-background read-only:border-transparent"/>
+                <div key={index} className="flex flex-col sm:flex-row items-center gap-2 p-2 rounded-md bg-muted/50">
+                    {isEditing ? (
+                        <div className="flex items-center gap-2">
+                           <Input type="time" value={item.start_time} onChange={(e) => handleUpdateItem(index, 'start_time', e.target.value, type)} className="w-28 bg-background"/>
+                           <span className="text-muted-foreground">-</span>
+                           <Input type="time" value={item.end_time} onChange={(e) => handleUpdateItem(index, 'end_time', e.target.value, type)} className="w-28 bg-background"/>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-1.5 font-medium sm:w-56 justify-center">
+                           <TimeDisplay timeStr={item.start_time} />
+                           <span>-</span>
+                           <TimeDisplay timeStr={item.end_time} />
+                        </div>
+                    )}
+                    <Input placeholder="Activity..." value={item.activity} onChange={(e) => handleUpdateItem(index, 'activity', e.target.value, type)} readOnly={!isEditing} className="bg-background read-only:border-transparent read-only:px-2 read-only:font-medium flex-1"/>
                     {isEditing && (
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveItem(index, type)}>
                             <Trash className="h-4 w-4"/>
