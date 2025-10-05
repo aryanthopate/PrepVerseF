@@ -1388,3 +1388,56 @@ BEGIN
         id = p_session_id AND user_id = p_user_id;
 END;
 $$;
+
+
+13th
+
+CREATE OR REPLACE FUNCTION update_study_session(
+    p_session_id bigint,
+    p_user_id uuid,
+    p_duration integer,
+    p_subject_id bigint,
+    p_chapter_id bigint
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE public.study_sessions
+    SET
+        duration = p_duration,
+        subject_id = p_subject_id,
+        chapter_id = p_chapter_id
+    WHERE
+        id = p_session_id AND user_id = p_user_id;
+END;
+$$;
+
+14th
+
+CREATE OR REPLACE FUNCTION update_study_session(
+    p_session_id bigint,
+    p_user_id uuid,
+    p_duration integer,
+    p_subject_id bigint,
+    p_chapter_id bigint,
+    p_timer_mode text -- Add this new parameter
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE public.study_sessions
+    SET
+        duration = p_duration,
+        subject_id = p_subject_id,
+        chapter_id = p_chapter_id,
+        timer_mode = p_timer_mode -- Add this line to update the column
+    WHERE
+        id = p_session_id AND user_id = p_user_id;
+END;
+$$;
+
+15th
