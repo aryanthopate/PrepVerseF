@@ -196,14 +196,15 @@ export const FocusZoneProvider = ({ children }: { children: ReactNode }) => {
 
         if (user && effectiveDuration > 0) {
             try {
-                const { error } = await supabase.from('study_sessions').insert({
-                    user_id: user.id,
-                    start_time: new Date(savedState.startTime).toISOString(),
-                    end_time: new Date(now).toISOString(),
-                    duration: effectiveDuration,
-                    goal_duration: savedState.timerMode === 'timer' ? Math.round(savedState.goalDuration / 60) : null,
-                    subject_id: savedState.selectedSubjectId ? Number(savedState.selectedSubjectId) : null,
-                    chapter_id: savedState.selectedChapterId ? Number(savedState.selectedChapterId) : null,
+                const { error } = await supabase.rpc('save_study_session', {
+                    p_user_id: user.id,
+                    p_start_time: new Date(savedState.startTime).toISOString(),
+                    p_end_time: new Date(now).toISOString(),
+                    p_duration: effectiveDuration,
+                    p_goal_duration: savedState.timerMode === 'timer' ? Math.round(savedState.goalDuration / 60) : null,
+                    p_subject_id: savedState.selectedSubjectId ? Number(savedState.selectedSubjectId) : null,
+                    p_chapter_id: savedState.selectedChapterId ? Number(savedState.selectedChapterId) : null,
+                    p_timer_mode: savedState.timerMode,
                 });
                 if (error) throw error;
                 
