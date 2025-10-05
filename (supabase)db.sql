@@ -1441,3 +1441,44 @@ END;
 $$;
 
 15th
+
+
+CREATE OR REPLACE FUNCTION get_focus_zone_data(p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    result json;
+BEGIN
+    SELECT json_build_object(
+        'sessions', (
+            SELECT json_agg(
+                json_build_object(
+                    'id', ss.id,
+                    'start_time', ss.start_time,
+                    'end_time', ss.end_time,
+                    'duration', ss.duration,
+                    'goal_duration', ss.goal_duration,
+                    'subject_id', ss.subject_id,
+                    'chapter_id', ss.chapter_id,
+                    'timer_mode', ss.timer_mode -- Ensure this column is selected
+                )
+            )
+            FROM study_sessions ss
+            WHERE ss.user_id = p_user_id
+        ),
+        'subjects', (
+            SELECT json_agg(s.*)
+            FROM subjects s
+            WHERE s.user_id = p_user_id
+        ),
+        'chapters', (
+            SELECT json_agg(c.*)
+            FROM chapters c
+            WHERE c.user_id = p_user_id
+        )
+    ) INTO result;
+
+    RETURN result;
+END;
+$$;
