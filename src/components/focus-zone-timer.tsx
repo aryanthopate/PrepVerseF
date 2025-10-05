@@ -12,14 +12,13 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { cn } from '@/lib/utils';
 
 interface FocusZoneTimerProps {
-    subjects: Subject[];
-    chapters: Chapter[];
     onSessionSave: () => void;
 }
 
-export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneTimerProps) {
+export function FocusZoneTimer({ onSessionSave }: FocusZoneTimerProps) {
     const {
         timerMode, setTimerMode,
         hours, setHours,
@@ -28,8 +27,6 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
         time,
         isActive, isPaused, isSaving,
         goalDurationInSeconds,
-        selectedSubjectId, setSelectedSubjectId,
-        selectedChapterId, setSelectedChapterId,
         startTimer, pauseTimer, stopTimer
     } = useFocusZone();
     
@@ -60,11 +57,6 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
         if (timerMode === 'stopwatch' || goalDurationInSeconds === 0) return 0;
         return ((goalDurationInSeconds - time) / goalDurationInSeconds) * 100;
     }, [time, goalDurationInSeconds, timerMode]);
-    
-    const availableChapters = useMemo(() => {
-        if (!selectedSubjectId) return [];
-        return chapters.filter(c => String(c.subject_id) === selectedSubjectId);
-    }, [chapters, selectedSubjectId]);
 
     const handleTabChange = (value: string) => {
         if (isActive) return;
@@ -72,7 +64,7 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
     }
 
     return (
-        <>
+        <div className="flex flex-col items-center justify-center gap-8 py-2 w-full">
             <Tabs value={timerMode} onValueChange={handleTabChange} className="w-full max-w-sm">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="timer" disabled={isActive}>Timer</TabsTrigger>
@@ -81,23 +73,32 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
                 <TabsContent value="timer">
                      <div className="space-y-1 text-center mt-4">
                         <Label>Set Duration</Label>
-                        <div className="grid grid-cols-3 gap-2 items-center">
+                        <div className="grid grid-cols-5 gap-2 items-center">
                             <Input
                                 id="hours"
                                 type="number"
                                 value={String(hours).padStart(2, '0')}
                                 onChange={(e) => handleTimeChange(setHours, e.target.value, 99)}
                                 disabled={isActive}
-                                className="text-center text-lg h-12"
+                                className="text-center text-lg h-12 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
-                            <span className="text-2xl font-bold">:</span>
+                             <span className="text-2xl font-bold">:</span>
                              <Input
                                 id="minutes"
                                 type="number"
                                 value={String(minutes).padStart(2, '0')}
                                 onChange={(e) => handleTimeChange(setMinutes, e.target.value, 59)}
                                 disabled={isActive}
-                                className="text-center text-lg h-12"
+                                className="text-center text-lg h-12 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            />
+                             <span className="text-2xl font-bold">:</span>
+                              <Input
+                                id="seconds"
+                                type="number"
+                                value={String(seconds).padStart(2, '0')}
+                                onChange={(e) => handleTimeChange(setSeconds, e.target.value, 59)}
+                                disabled={isActive}
+                                className="text-center text-lg h-12 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
                         </div>
                     </div>
@@ -109,7 +110,7 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
                 </TabsContent>
             </Tabs>
             
-            <div className="relative w-60 h-60 flex-shrink-0 my-8">
+            <div className={cn("relative w-60 h-60 flex-shrink-0 my-4", timerMode === 'stopwatch' && isActive && !isPaused && "animate-pulse")}>
                 <CircularProgressbar
                     value={timerMode === 'timer' ? progress : 0}
                     text={`${String(displayHours).padStart(2, '0')}:${String(displayMinutes).padStart(2, '0')}:${String(displaySeconds).padStart(2, '0')}`}
@@ -122,32 +123,8 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
                     })}
                 />
             </div>
-               
-            <div className="space-y-4 w-full max-w-sm">
-                 <div className="space-y-2">
-                    <Label>Subject (Optional)</Label>
-                    <Select value={selectedSubjectId} onValueChange={(val) => {setSelectedSubjectId(val === 'none' ? '' : val); setSelectedChapterId('');}} disabled={isActive}>
-                        <SelectTrigger><SelectValue placeholder="Select Subject" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            {subjects.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-2">
-                    <Label>Chapter (Optional)</Label>
-                    <Select value={selectedChapterId} onValueChange={(val) => setSelectedChapterId(val === 'none' ? '' : val)} disabled={isActive || !selectedSubjectId}>
-                        <SelectTrigger><SelectValue placeholder="Select Chapter" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            {availableChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
 
-
-            <div className="flex items-center gap-4 mt-8">
+            <div className="flex items-center gap-4">
                 {!isActive ? (
                     <Button size="lg" onClick={startTimer} disabled={isSaving}>
                         <Play className="h-5 w-5 mr-2" /> Start
@@ -165,6 +142,6 @@ export function FocusZoneTimer({ subjects, chapters, onSessionSave }: FocusZoneT
                     </>
                 )}
             </div>
-        </>
+        </div>
     );
 }
