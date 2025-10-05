@@ -2,16 +2,15 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
+import { supabase } from '@/lib/supabase-client';
+import { useAuth } from '@/context/auth-context';
 import { DashboardLayout } from "@/components/dashboard-layout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Play, Pause, Square, History, Timer, Loader2, Calendar as CalendarIcon, X as XIcon, Trash, Edit } from 'lucide-react';
-import { useAuth } from '@/context/auth-context';
-import { supabase } from '@/lib/supabase-client';
-import { Skeleton } from '@/components/ui/skeleton';
-import { CircularProgressbar, buildStyles } from 'react-circular-progressbar';
-import 'react-circular-progressbar/dist/styles.css';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -50,8 +49,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { DateRange } from 'react-day-picker';
 import { cn } from '@/lib/utils';
-import { useFocusZone } from '@/context/focus-zone-context';
-
+import { FocusZoneTimer } from '@/components/focus-zone-timer';
 
 interface StudySession {
     id: number;
@@ -74,27 +72,6 @@ export default function FocusZonePage() {
     const { toast } = useToast();
     const [data, setData] = useState<FocusZoneData | null>(null);
     const [loading, setLoading] = useState(true);
-
-    const {
-        hours,
-        setHours,
-        minutes,
-        setMinutes,
-        seconds,
-        setSeconds,
-        time,
-        isActive,
-        isPaused,
-        goalDurationInSeconds,
-        startTimer,
-        pauseTimer,
-        stopTimer,
-        selectedSubjectId,
-        setSelectedSubjectId,
-        selectedChapterId,
-        setSelectedChapterId,
-        isSaving,
-    } = useFocusZone();
     
     // Filters
     const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
@@ -182,18 +159,13 @@ export default function FocusZonePage() {
       }
     };
     
-    const displayHours = Math.floor(time / 3600);
-    const displayMinutes = Math.floor((time % 3600) / 60);
-    const displaySeconds = time % 60;
-    const progress = goalDurationInSeconds > 0 ? ((goalDurationInSeconds - time) / goalDurationInSeconds) * 100 : 0;
-
-     const subjectMap = useMemo(() => {
+    const subjectMap = useMemo(() => {
       if(!data?.subjects) return new Map<number, string>();
       return new Map(data.subjects.map(s => [s.id, s.name]));
     }, [data?.subjects]);
     
     const chapterMap = useMemo(() => {
-      if (!data?.chapters) return new Map<number, {name: string, subjectId: number}>();
+      if (!data?.chapters) return new Map<number, {name: string, subject_id: number}>();
       return new Map(data.chapters.map(c => [c.id, { name: c.name, subject_id: c.subject_id }]));
     }, [data?.chapters]);
     
@@ -215,11 +187,6 @@ export default function FocusZonePage() {
             .slice(-30); // Last 30 days
             
     }, [data]);
-    
-    const availableChapters = useMemo(() => {
-        if (!selectedSubjectId) return [];
-        return (data?.chapters || []).filter(c => c.subject_id === Number(selectedSubjectId));
-    }, [data?.chapters, selectedSubjectId]);
     
     const editAvailableChapters = useMemo(() => {
         if (!editSubjectId) return [];
@@ -264,129 +231,26 @@ export default function FocusZonePage() {
         
         return logs.sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
     }, [data?.sessions, dateRange, subjectFilter, chapterFilter]);
-    
-    const handleTimeChange = (setter: React.Dispatch<React.SetStateAction<number>>, value: string, max: number) => {
-        const num = parseInt(value, 10);
-        if (isNaN(num) || num < 0) {
-            setter(0);
-        } else if (num > max) {
-            setter(max);
-        } else {
-            setter(num);
-        }
-    };
 
     return (
         <DashboardLayout userRole="student">
-            <div className="grid gap-6">
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    <Card className="lg:col-span-2">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <Timer className="h-6 w-6 text-primary" />
-                                Focus Zone
-                            </CardTitle>
-                            <CardDescription>Set a timer, eliminate distractions, and get to work.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex flex-col items-center justify-center gap-8 py-10">
-                            <div className="w-60 h-60">
-                                <CircularProgressbar
-                                    value={progress}
-                                    text={`${String(displayHours).padStart(2, '0')}:${String(displayMinutes).padStart(2, '0')}:${String(displaySeconds).padStart(2, '0')}`}
-                                    strokeWidth={6}
-                                    styles={buildStyles({
-                                        textColor: 'hsl(var(--foreground))',
-                                        pathColor: 'hsl(var(--primary))',
-                                        trailColor: 'hsl(var(--muted))',
-                                        textSize: '16px'
-                                    })}
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-4">
-                                {!isActive ? (
-                                    <Button size="lg" onClick={startTimer} disabled={isSaving}>
-                                        <Play className="h-5 w-5 mr-2" /> Start
-                                    </Button>
-                                ) : (
-                                    <>
-                                        <Button size="lg" variant="outline" onClick={pauseTimer} disabled={isSaving}>
-                                            {isPaused ? <Play className="h-5 w-5 mr-2" /> : <Pause className="h-5 w-5 mr-2" />}
-                                            {isPaused ? 'Resume' : 'Pause'}
-                                        </Button>
-                                        <Button size="lg" variant="destructive" onClick={() => stopTimer(false)} disabled={isSaving}>
-                                            {isSaving ? <Loader2 className="h-5 w-5 mr-2 animate-spin" /> : <Square className="h-5 w-5 mr-2" />}
-                                            Stop & Save
-                                        </Button>
-                                    </>
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <div className="space-y-6">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Session Details</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div>
-                                    <Label>Set Duration</Label>
-                                    <div className="grid grid-cols-3 gap-2 mt-2">
-                                        <div className='space-y-1'>
-                                            <Label htmlFor="hours" className="text-xs text-muted-foreground">Hours</Label>
-                                            <Input
-                                                id="hours"
-                                                type="number"
-                                                value={hours}
-                                                onChange={(e) => handleTimeChange(setHours, e.target.value, 99)}
-                                                disabled={isActive}
-                                            />
-                                        </div>
-                                         <div className='space-y-1'>
-                                            <Label htmlFor="minutes" className="text-xs text-muted-foreground">Minutes</Label>
-                                            <Input
-                                                id="minutes"
-                                                type="number"
-                                                value={minutes}
-                                                onChange={(e) => handleTimeChange(setMinutes, e.target.value, 59)}
-                                                disabled={isActive}
-                                            />
-                                        </div>
-                                         <div className='space-y-1'>
-                                            <Label htmlFor="seconds" className="text-xs text-muted-foreground">Seconds</Label>
-                                            <Input
-                                                id="seconds"
-                                                type="number"
-                                                value={seconds}
-                                                onChange={(e) => handleTimeChange(setSeconds, e.target.value, 59)}
-                                                disabled={isActive}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Subject (Optional)</Label>
-                                    <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId} disabled={isActive}>
-                                        <SelectTrigger><SelectValue placeholder="Select Subject" /></SelectTrigger>
-                                        <SelectContent>
-                                            {(data?.subjects || []).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Chapter (Optional)</Label>
-                                    <Select value={selectedChapterId} onValueChange={setSelectedChapterId} disabled={isActive || !selectedSubjectId}>
-                                        <SelectTrigger><SelectValue placeholder="Select Chapter" /></SelectTrigger>
-                                        <SelectContent>
-                                            {availableChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-                </div>
+            <div className="grid gap-6 border rounded-lg p-4">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Timer className="h-6 w-6 text-primary" />
+                            Focus Zone
+                        </CardTitle>
+                        <CardDescription>Set a timer, eliminate distractions, and get to work.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-col items-center justify-center gap-8 py-10">
+                       <FocusZoneTimer 
+                            subjects={data?.subjects || []}
+                            chapters={data?.chapters || []}
+                            onSessionSave={fetchData}
+                        />
+                    </CardContent>
+                </Card>
                 
                  <Card className="lg:col-span-3">
                     <CardHeader>
@@ -546,7 +410,12 @@ export default function FocusZonePage() {
                     </CardContent>
                 </Card>
                 
-                <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                <Dialog open={isEditDialogOpen} onOpenChange={(isOpen) => {
+                    setIsEditDialogOpen(isOpen);
+                    if (!isOpen) {
+                        setEditingSession(null);
+                    }
+                }}>
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>Edit Study Session</DialogTitle>
@@ -567,18 +436,20 @@ export default function FocusZonePage() {
                             </div>
                             <div className="space-y-2">
                                 <Label>Subject (Optional)</Label>
-                                <Select value={editSubjectId || ''} onValueChange={(val) => { setEditSubjectId(val); setEditChapterId(null); }} disabled={isEditSaving}>
+                                <Select value={editSubjectId || ''} onValueChange={(val) => { setEditSubjectId(val === 'none' ? null : val); setEditChapterId(null); }} disabled={isEditSaving}>
                                     <SelectTrigger><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                     <SelectContent>
+                                        <SelectItem value="none">None</SelectItem>
                                         {(data?.subjects || []).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
                             <div className="space-y-2">
                                 <Label>Chapter (Optional)</Label>
-                                <Select value={editChapterId || ''} onValueChange={(val) => setEditChapterId(val)} disabled={isEditSaving || !editSubjectId}>
+                                <Select value={editChapterId || ''} onValueChange={(val) => setEditChapterId(val === 'none' ? null : val)} disabled={isEditSaving || !editSubjectId}>
                                     <SelectTrigger><SelectValue placeholder="Select Chapter" /></SelectTrigger>
                                     <SelectContent>
+                                        <SelectItem value="none">None</SelectItem>
                                         {editAvailableChapters.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
@@ -598,5 +469,3 @@ export default function FocusZonePage() {
         </DashboardLayout>
     );
 }
-
-    
