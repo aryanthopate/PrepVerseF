@@ -1482,3 +1482,101 @@ BEGIN
     RETURN result;
 END;
 $$;
+
+16th
+
+CREATE OR REPLACE FUNCTION get_focus_zone_data(p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    result json;
+BEGIN
+    SELECT json_build_object(
+        'sessions', (
+            SELECT json_agg(
+                json_build_object(
+                    'id', ss.id,
+                    'start_time', ss.start_time,
+                    'end_time', ss.end_time,
+                    'duration', ss.duration,
+                    'goal_duration', ss.goal_duration,
+                    'subject_id', ss.subject_id,
+                    'chapter_id', ss.chapter_id,
+                    'timer_mode', ss.timer_mode -- Ensure this column is selected
+                )
+            )
+            FROM study_sessions ss
+            WHERE ss.user_id = p_user_id
+        ),
+        'subjects', (
+            SELECT json_agg(s.*)
+            FROM subjects s
+            WHERE s.user_id = p_user_id
+        ),
+        'chapters', (
+            SELECT json_agg(c.*)
+            FROM chapters c
+            WHERE c.user_id = p_user_id
+        )
+    ) INTO result;
+
+    RETURN result;
+END;
+$$;
+
+17th
+
+-- Step 1: Add the missing column to your table.
+ALTER TABLE public.study_sessions
+ADD COLUMN IF NOT EXISTS timer_mode TEXT DEFAULT 'timer' NOT NULL;
+
+-- Step 2: Ensure the save function is correct.
+CREATE OR REPLACE FUNCTION save_study_session(
+    p_user_id uuid,
+    p_start_time timestamptz,
+    p_end_time timestamptz,
+    p_duration integer,
+    p_goal_duration integer,
+    p_subject_id bigint,
+    p_chapter_id bigint,
+    p_timer_mode text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    INSERT INTO public.study_sessions (user_id, start_time, end_time, duration, goal_duration, subject_id, chapter_id, timer_mode)
+    VALUES (p_user_id, p_start_time, p_end_time, p_duration, p_goal_duration, p_subject_id, p_chapter_id, p_timer_mode);
+END;
+$$;
+
+-- Step 3: Ensure the update function is correct.
+CREATE OR REPLACE FUNCTION update_study_session(
+    p_session_id bigint,
+    p_user_id uuid,
+    p_duration integer,
+    p_subject_id bigint,
+    p_chapter_id bigint,
+    p_timer_mode text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE public.study_sessions
+    SET
+        duration = p_duration,
+        subject_id = p_subject_id,
+        chapter_id = p_chapter_id,
+        timer_mode = p_timer_mode
+    WHERE
+        id = p_session_id AND user_id = p_user_id;
+END;
+$$;
+
+--18th
+
+
